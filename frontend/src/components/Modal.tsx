@@ -4,21 +4,37 @@ import type { ReactNode, KeyboardEventHandler, RefObject } from 'react';
 /** Native modal supplies focus trapping, inert background and focus restoration. */
 export function Modal({ title, onClose, children, onKeyDown, compact = false, maxWidthClass = 'max-w-[560px]', initialFocus, containFocus = false }: { title: string; onClose: () => void; children: ReactNode; onKeyDown?: KeyboardEventHandler<HTMLDialogElement>; compact?: boolean; maxWidthClass?: string; initialFocus?: RefObject<HTMLElement | null>; containFocus?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     const dialog = ref.current;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog?.showModal();
     initialFocus?.current?.focus();
+    const onWinKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener('keydown', onWinKey);
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
+      window.removeEventListener('keydown', onWinKey);
       dialog?.close(); document.body.style.overflow = previous;
       if (containFocus && opener?.isConnected) opener.focus();
     };
   }, [initialFocus, containFocus]);
   const handleKeyDown: KeyboardEventHandler<HTMLDialogElement> = event => {
     onKeyDown?.(event);
-    if (!containFocus || event.defaultPrevented || event.key !== 'Tab') return;
+    if (event.defaultPrevented) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onClose();
+      return;
+    }
+    if (!containFocus || event.key !== 'Tab') return;
     // Native dialog can Tab into browser chrome. Explicit cycling keeps Help focus in the page.
     const targets = [...event.currentTarget.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex], [contenteditable="true"]')]
       .filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && !element.closest('[hidden], [inert]') && element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden');

@@ -459,7 +459,7 @@ export const ExamView: React.FC = () => {
                   ))}
                 </div>
 
-                <div className="ml-auto">
+                <div className="w-full sm:w-auto sm:ml-auto">
                   <SubmitButton onClick={startExam} loading={busy}>
                     <Play size={14} />
                     <span>Bắt đầu thi thử</span>
