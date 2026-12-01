@@ -5,13 +5,16 @@ import type { ReactNode, KeyboardEventHandler, RefObject } from 'react';
 export function Modal({ title, onClose, children, onKeyDown, compact = false, maxWidthClass = 'max-w-[560px]', initialFocus, containFocus = false }: { title: string; onClose: () => void; children: ReactNode; onKeyDown?: KeyboardEventHandler<HTMLDialogElement>; compact?: boolean; maxWidthClass?: string; initialFocus?: RefObject<HTMLElement | null>; containFocus?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
   useEffect(() => {
     const dialog = ref.current;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog?.showModal();
     initialFocus?.current?.focus();
     const onWinKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         onCloseRef.current();
