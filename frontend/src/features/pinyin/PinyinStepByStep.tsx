@@ -81,12 +81,9 @@ export const PinyinStepByStep: React.FC<Props> = ({ onGoToQuiz, onGoToTable }) =
       summary: 'Hiểu đúng bản chất Pinyin và nắm chắc công thức cấu tạo âm tiết.',
       renderContent: () => (
         <div className="flex flex-col gap-5 text-sm">
-          <div className="rounded border border-cinnabar/20 bg-cinnabar/5 p-4 text-xs leading-relaxed text-fg">
-            <b className="text-cinnabar-ink">Khái niệm cốt lõi: </b>
-            Pinyin (Hán ngữ Phiên âm / 汉语拼音) là hệ thống ký âm bằng chữ cái Latinh được ban hành chính thức năm 1958, dùng để <b>ghi lại cách đọc</b> của chữ Hán.
-            <div className="mt-1 text-fg-60">
-              ⚠️ <i>Lưu ý quan trọng:</i> Pinyin <b>không phải là chữ viết</b> của tiếng Trung. Người Trung Quốc đọc và viết bằng <b>Chữ Hán (汉字)</b>; Pinyin chỉ là chiếc cầu nối để học phát âm lúc ban đầu.
-            </div>
+          <div className="rounded border border-cinnabar/20 bg-cinnabar/5 p-3.5 text-xs leading-relaxed text-fg">
+            <b className="text-cinnabar-ink">Vai trò của Pinyin: </b>
+            Hệ thống ký âm Latinh (Hán ngữ Phiên âm) dùng để ghi cách đọc chữ Hán, không thay thế chữ Hán (汉字). Hãy luyện Pinyin làm cầu nối trước khi đọc từ và câu.
           </div>
 
           <div>

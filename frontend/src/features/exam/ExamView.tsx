@@ -361,8 +361,8 @@ export const ExamView: React.FC = () => {
   return (
     <div className={`mx-auto flex w-full flex-col ${phase === 'IDLE' ? '' : 'max-w-[1100px]'}`}>
       {/* Station Header */}
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-6">
-        <div>
+      <div className="flex min-w-0 items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cinnabar-ink">
             <span className="inline-block h-2 w-2 rounded-full bg-cinnabar" />
             Bài luyện tiếng Trung
@@ -371,7 +371,7 @@ export const ExamView: React.FC = () => {
             Bài Luyện &amp; Đánh Giá Tiến Độ
           </h1>
           <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-fg-60">
-            Bài luyện nội bộ từ ngân hàng câu hỏi hiện có. Các nhóm và thang điểm chỉ phục vụ luyện tập; nội dung không đại diện đầy đủ cho kỳ thi HSK chính thức và không cấp chứng chỉ HSK.
+            Ngân hàng câu hỏi luyện tập theo cấp độ (phục vụ tự kiểm tra, không phải đề thi HSK chính thức và không cấp chứng chỉ).
           </p>
         </div>
         <button
@@ -379,7 +379,7 @@ export const ExamView: React.FC = () => {
           onClick={() => setHelpOpen(true)}
           aria-label="Hướng dẫn phòng thi thử"
           title="Hướng dẫn phòng thi thử"
-          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center border border-rule bg-transparent font-sans text-[11px] font-semibold text-fg-38 transition-colors hover:border-rule-strong hover:text-fg"
+          className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center border border-rule bg-transparent font-sans text-[11px] font-semibold text-fg-38 transition-colors hover:border-rule-strong hover:text-fg"
         >
           !
         </button>
@@ -423,18 +423,13 @@ export const ExamView: React.FC = () => {
                     Thang điểm bài luyện: <b>{hskLevel <= 2 ? 200 : 300} điểm</b> · Mốc hoàn thành nội bộ: <b>{hskLevel <= 2 ? 120 : 180} / {hskLevel <= 2 ? 200 : 300} điểm (≥ 60%)</b>
                   </p>
                 </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="rounded bg-cinnabar/10 border border-cinnabar/30 px-2.5 py-1 text-xs font-semibold text-cinnabar-ink">
-                    Nhóm {hskLevel} · Bài luyện nội bộ
-                  </span>
-                </div>
               </div>
 
               <div className="flex flex-wrap gap-2" aria-label="Nhóm bài luyện">
                 {[1, 2, 3, 4, 5, 6].map(level => <button key={level} type="button" aria-pressed={hskLevel === level}
                   className={chipClass(hskLevel === level)} onClick={() => setHskLevel(level)}>Nhóm {level}</button>)}
               </div>
-              <p className="text-[12.5px] leading-relaxed text-fg-60">{hskLevel <= 2 ? 'Nghe 100 + Đọc 100' : 'Nghe 100 + Đọc 100 + Ngữ pháp 100'}. Phần nghe dùng TTS, phần ngữ pháp thay cho viết tự luận trong bài luyện này.</p>
+              <p className="text-[12.5px] leading-relaxed text-fg-60">{hskLevel <= 2 ? 'Nghe 100 + Đọc 100' : 'Nghe 100 + Đọc 100 + Ngữ pháp 100'}. Phần nghe phát giọng đọc Quan thoại; phần ngữ pháp thay cho viết tự luận trong bài luyện này.</p>
               <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={labelClass}>Số lượng câu hỏi</span>
@@ -477,8 +472,14 @@ export const ExamView: React.FC = () => {
           {/* Leaderboard */}
           <section className="border-t border-rule pt-6">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h3 className={sectionTitleClass}>Bảng xếp hạng ({leaderboard?.scope ?? 'ALL'})</h3>
-              {leaderboard && <span className="text-[11px] text-fg-38">{leaderboard.pointsFormula}</span>}
+              <h3 className={sectionTitleClass}>
+                Bảng xếp hạng ({leaderboard?.scope === 'ALL' || !leaderboard?.scope ? 'Toàn hệ thống' : leaderboard.scope})
+              </h3>
+              {leaderboard && (
+                <span className="text-[11px] text-fg-38">
+                  {leaderboard.pointsFormula?.includes('=') ? 'Từ đã thuộc × 2 + Chuỗi học × 5 + Điểm thi cao nhất' : leaderboard.pointsFormula}
+                </span>
+              )}
             </div>
 
             <div className="mt-4 overflow-x-auto">
@@ -578,11 +579,14 @@ export const ExamView: React.FC = () => {
             <span className="text-[12.5px] text-fg-60">
               Câu <b className="font-serif text-sm font-semibold text-fg">{activeIndex + 1}</b>/{exam.questions.length}
             </span>
+            <span className="text-[12px] text-fg-60">
+              Đã chọn <b className="font-semibold text-jade-ink">{Object.keys(answers).length}</b>/{exam.questions.length}
+            </span>
             <span className="font-serif text-[15px] font-bold tabular-nums text-cinnabar-ink">
               ⏱ {formatClock(remainingSeconds)}
             </span>
             <span className="text-[11px] text-fg-38 hidden sm:inline">
-              Phần nghe phát bằng TTS Quan thoại chuẩn
+              Phần nghe phát bằng giọng đọc Quan thoại
             </span>
             <div className="ml-auto">
               <SubmitButton onClick={submitExam} loading={busy}>
@@ -772,10 +776,23 @@ export const ExamView: React.FC = () => {
                   {!isCorrect && (
                     <button
                       type="button"
-                      onClick={() => navigate('/grammar')}
+                      onClick={() => {
+                        if (detail.type === 'LISTENING' || detail.type === 'VOCABULARY') {
+                          navigate('/vocabulary');
+                        } else if (detail.type === 'READING') {
+                          navigate('/dictionary');
+                        } else {
+                          navigate('/grammar');
+                        }
+                      }}
                       className="inline-flex items-center gap-1 text-[11px] font-semibold text-cinnabar-ink hover:underline cursor-pointer"
                     >
-                      <BookOpen size={12} /> Ôn tại Trạm Ngữ pháp →
+                      <BookOpen size={12} />
+                      {detail.type === 'LISTENING' || detail.type === 'VOCABULARY'
+                        ? 'Ôn tại Trạm Từ vựng →'
+                        : detail.type === 'READING'
+                          ? 'Ôn tại Đọc hiểu & Từ điển →'
+                          : 'Ôn tại Trạm Ngữ pháp →'}
                     </button>
                   )}
                 </div>

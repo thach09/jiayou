@@ -1089,9 +1089,9 @@ export const SPELLING_RULES: SpellingRule[] = [
     title: 'Các dạng vận mẫu viết tắt (iu, ui, un)',
     summary: 'Ba vận mẫu iou, uei, uen khi ghép với thanh mẫu được viết tắt tương ứng thành iu, ui, un.',
     details: [
-      'iou $\\rightarrow$ iu: Ví dụ j + iou $\\rightarrow$ jiǔ (九).',
-      'uei $\\rightarrow$ ui: Ví dụ d + uei $\\rightarrow$ duì (对).',
-      'uen $\\rightarrow$ un: Ví dụ l + uen $\\rightarrow$ lùn (论).',
+      'iou → iu: Ví dụ j + iou → jiǔ (九).',
+      'uei → ui: Ví dụ d + uei → duì (对).',
+      'uen → un: Ví dụ l + uen → lùn (论).',
       'Quy tắc đánh dấu thanh: Gặp "iu" hoặc "ui" thì đánh dấu lên chữ cái ĐỨNG SAU (jiǔ đánh trên u, duì đánh trên i).',
     ],
     examples: [

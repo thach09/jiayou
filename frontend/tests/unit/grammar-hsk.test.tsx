@@ -136,8 +136,8 @@ describe('HSK Grammar Lab (GrammarView)', () => {
       </MemoryRouter>
     );
 
-    // Initial load displays rules
-    expect(await screen.findByText('Đại từ nghi vấn 什么 (Cái gì)')).toBeTruthy();
+    // Initial load displays rules (first rule may also preview in desktop detail pane)
+    expect((await screen.findAllByText('Đại từ nghi vấn 什么 (Cái gì)')).length).toBeGreaterThan(0);
     expect(screen.getByText('Câu vị ngữ tính từ với 很')).toBeTruthy();
     expect(screen.getByText('Trợ từ kết cấu 得 biểu thị mức độ')).toBeTruthy();
 
@@ -146,7 +146,7 @@ describe('HSK Grammar Lab (GrammarView)', () => {
     fireEvent.click(hsk1Filter);
 
     // HSK 1 rules remain, HSK 2 rule is filtered out
-    expect(screen.getByText('Đại từ nghi vấn 什么 (Cái gì)')).toBeTruthy();
+    expect(screen.getAllByText('Đại từ nghi vấn 什么 (Cái gì)').length).toBeGreaterThan(0);
     expect(screen.getByText('Câu vị ngữ tính từ với 很')).toBeTruthy();
     expect(screen.queryByText('Trợ từ kết cấu 得 biểu thị mức độ')).toBeNull();
   });
@@ -158,7 +158,7 @@ describe('HSK Grammar Lab (GrammarView)', () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(await screen.findByText('Đại từ nghi vấn 什么 (Cái gì)'));
+    fireEvent.click((await screen.findAllByText('Đại từ nghi vấn 什么 (Cái gì)'))[0]);
     expect((await screen.findAllByText('Chủ ngữ + 是 + 什么？ / Động từ + 什么？'))[0]).toBeTruthy();
     expect(screen.getByText(/Người Việt hay nhầm vị trí của 什么 đặt ở đầu câu/)).toBeTruthy();
   });
@@ -170,7 +170,7 @@ describe('HSK Grammar Lab (GrammarView)', () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(await screen.findByText('Đại từ nghi vấn 什么 (Cái gì)'));
+    fireEvent.click((await screen.findAllByText('Đại từ nghi vấn 什么 (Cái gì)'))[0]);
     expect(await screen.findByText('Zhè shì shénme?')).toBeTruthy();
 
     // Find and click Toggle Pinyin button
@@ -189,7 +189,7 @@ describe('HSK Grammar Lab (GrammarView)', () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(await screen.findByText('Đại từ nghi vấn 什么 (Cái gì)'));
+    fireEvent.click((await screen.findAllByText('Đại từ nghi vấn 什么 (Cái gì)'))[0]);
     await screen.findByText('这是什么？');
     const audioButtons = screen.getAllByRole('button', { name: /Nghe phát âm chuẩn Quan thoại/ });
     fireEvent.click(audioButtons[0]);
