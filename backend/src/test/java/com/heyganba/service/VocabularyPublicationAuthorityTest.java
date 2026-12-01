@@ -132,4 +132,34 @@ class VocabularyPublicationAuthorityTest {
         fixture.write();
         assertThat(authority.canRead(word)).isFalse();
     }
+    @Test void warmedSourceCacheRejectsTamperingInTheNextRequest() throws Exception {
+        try {
+            org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                    new org.springframework.web.context.request.ServletRequestAttributes(
+                            new org.springframework.mock.web.MockHttpServletRequest()));
+            assertThat(authority.canRead(word)).isTrue();
+            Files.writeString(fixture.path().getParent().resolve("objects").resolve(fixture.snapshotA()), "tampered");
+            org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                    new org.springframework.web.context.request.ServletRequestAttributes(
+                            new org.springframework.mock.web.MockHttpServletRequest()));
+            assertThat(authority.canRead(word)).isFalse();
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+    }
+    @Test void warmedSourceCacheRejectsDeletedEvidenceInTheNextRequest() throws Exception {
+        try {
+            org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                    new org.springframework.web.context.request.ServletRequestAttributes(
+                            new org.springframework.mock.web.MockHttpServletRequest()));
+            assertThat(authority.canRead(word)).isTrue();
+            Files.delete(fixture.path().getParent().resolve("objects").resolve(fixture.snapshotA()));
+            org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                    new org.springframework.web.context.request.ServletRequestAttributes(
+                            new org.springframework.mock.web.MockHttpServletRequest()));
+            assertThat(authority.canRead(word)).isFalse();
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+    }
 }

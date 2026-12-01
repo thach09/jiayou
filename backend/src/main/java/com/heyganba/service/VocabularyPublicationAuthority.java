@@ -21,6 +21,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.LinkOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.security.KeyFactory;
@@ -51,7 +52,7 @@ public final class VocabularyPublicationAuthority {
 
     private static final long MAX_CATALOG_BYTES = 33_554_432L;
 
-    private record VerifiedObject(long size, FileTime lastModifiedTime) {}
+    private record VerifiedObject(long size, FileTime lastModifiedTime, Object fileKey) {}
     private record VerifiedReceipt(Proof proof, Instant validNotBefore, Instant validNotAfter, List<String> objectDigests) {}
     private record CatalogSnapshot(String sha256, Path file, String instance,
                                    Map<KeyIdentity, TrustedKey> keys, Set<String> inactiveIssuers,
@@ -262,19 +263,24 @@ public final class VocabularyPublicationAuthority {
             }
             if (reqChecked.contains(digest)) return true;
         }
-        if (Files.isSymbolicLink(catalog.objects()) || !Files.isDirectory(catalog.objects())) return false;
+        // Shared source objects are checked once within the request's catalog snapshot.
+        // NOFOLLOW_LINKS combines type, symlink and metadata checks in one filesystem call.
+        if (reqChecked == null || reqChecked.isEmpty()) {
+            BasicFileAttributes directory = Files.readAttributes(catalog.objects(), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            if (!directory.isDirectory() || directory.isSymbolicLink()) return false;
+        }
         Path object = catalog.objects().resolve(digest);
-        if (!Files.isRegularFile(object) || Files.isSymbolicLink(object)) return false;
-        BasicFileAttributes attrs = Files.readAttributes(object, BasicFileAttributes.class);
-        if (attrs.size() > MAX_CATALOG_BYTES) return false;
+        BasicFileAttributes attrs = Files.readAttributes(object, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        if (!attrs.isRegularFile() || attrs.isSymbolicLink() || attrs.size() > MAX_CATALOG_BYTES) return false;
         VerifiedObject cached = catalog.checkedObjects().get(digest);
-        if (cached != null && cached.size() == attrs.size() && cached.lastModifiedTime().equals(attrs.lastModifiedTime())) {
+        if (cached != null && cached.size() == attrs.size() && cached.lastModifiedTime().equals(attrs.lastModifiedTime())
+                && Objects.equals(cached.fileKey(), attrs.fileKey())) {
             if (reqChecked != null) reqChecked.add(digest);
             return true;
         }
         String actual = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(object)));
         if (!actual.equals(digest)) return false;
-        catalog.checkedObjects().put(digest, new VerifiedObject(attrs.size(), attrs.lastModifiedTime()));
+        catalog.checkedObjects().put(digest, new VerifiedObject(attrs.size(), attrs.lastModifiedTime(), attrs.fileKey()));
         if (reqChecked != null) reqChecked.add(digest);
         return true;
     }

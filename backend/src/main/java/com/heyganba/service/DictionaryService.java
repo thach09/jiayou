@@ -70,12 +70,13 @@ public class DictionaryService {
         Pattern englishToken = tokenPattern(normalized);
         Pattern vietnameseToken = tokenPattern(vietnameseSearch);
         List<RankedWord> matchedCourse = vocabularyRepository.findCourseWords().stream()
-                .filter(v -> publication.canRead(v))
-                .map(v -> {
-                    String normalizedKeys = v.getPinyinNormalized();
-                    return new RankedWord(Word.from(v), courseRelevance(v.getWord(), v.getReading(), normalizedKeys,
-                            v.getMeaning(), v.getSinoVietnamese(), normalized, vietnameseSearch, toneSensitive), 1000);
-                })
+                // Match lexical fields first so an unrelated query does not verify the whole corpus.
+                // Publication is still checked before counting, pagination or returning any match.
+                .filter(v -> courseRelevance(v.getWord(), v.getReading(), v.getPinyinNormalized(),
+                        v.getMeaning(), v.getSinoVietnamese(), normalized, vietnameseSearch, toneSensitive) < 9)
+                .filter(publication::canRead)
+                .map(v -> new RankedWord(Word.from(v), courseRelevance(v.getWord(), v.getReading(), v.getPinyinNormalized(),
+                        v.getMeaning(), v.getSinoVietnamese(), normalized, vietnameseSearch, toneSensitive), 1000))
                 .filter(candidate -> candidate.relevance() < 9)
                 .sorted(WORD_ORDER).toList();
         int courseStart = Math.min(page * PAGE_SIZE, matchedCourse.size());
