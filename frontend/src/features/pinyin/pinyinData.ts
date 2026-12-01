@@ -139,7 +139,7 @@ export function canonicalizePinyin(raw: string): string {
  */
 export function splitPinyinWordIntoSyllables(raw: string): string[] {
   if (!raw) return [];
-  const s = raw.trim().normalize('NFC');
+  const s = raw.trim().normalize('NFC').replace(/[\u2018\u2019]/g, "'");
 
   // 1. Tách trước các dấu phân cách rõ ràng (khoảng trắng, gạch ngang, gạch dưới, nháy đơn)
   const chunks = s.split(/[\s\-_']+/).filter(Boolean);
@@ -199,21 +199,23 @@ export function checkPinyinAnswer(userAnswer: string, expectedPinyin: string): b
   if (!userAnswer || !expectedPinyin) return false;
 
   const canonicalUser = canonicalizeChineseWordPinyin(userAnswer);
-  if (canonicalUser === '__HANZI_REJECTED__') {
+  if (canonicalUser === '__HANZI_REJECTED__' || canonicalUser.length === 0) {
     return false;
   }
 
-  const canonicalExpected = canonicalizeChineseWordPinyin(expectedPinyin);
-
-  // So sánh trực tiếp
-  if (canonicalUser === canonicalExpected) {
-    return true;
-  }
-
-  // So sánh dạng liền nhau (bỏ khoảng cách) nhưng giữ nguyên số thanh và phân biệt u/ü
   const userCompact = canonicalUser.replace(/\s+/g, '');
-  const expectedCompact = canonicalExpected.replace(/\s+/g, '');
-  return userCompact.length > 0 && userCompact === expectedCompact;
+  const variants = expectedPinyin.split('/').map(v => v.trim()).filter(Boolean);
+  for (const variant of variants) {
+    const canonicalExpected = canonicalizeChineseWordPinyin(variant);
+    if (canonicalUser === canonicalExpected) {
+      return true;
+    }
+    const expectedCompact = canonicalExpected.replace(/\s+/g, '');
+    if (userCompact.length > 0 && userCompact === expectedCompact) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export interface PinyinItem {

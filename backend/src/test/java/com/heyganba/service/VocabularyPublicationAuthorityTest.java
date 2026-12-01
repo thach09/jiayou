@@ -110,4 +110,26 @@ class VocabularyPublicationAuthorityTest {
         assertThatThrownBy(() -> authority.requireEligible(word)).hasMessageNotContaining(fixture.path().toString())
                 .hasMessageNotContaining("private fixture");
     }
+    @Test void batchRevisionCacheInsideRequestScopeAvoidsPerWordQueries() {
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                new org.springframework.web.context.request.ServletRequestAttributes(request));
+        try {
+            assertThat(authority.canRead(word)).isTrue();
+            assertThat(authority.canRead(word)).isTrue();
+            verify(audit, times(1)).findMaxVocabularyEligibilityRevisions();
+            verify(audit, never()).vocabularyEligibilityRevision(anyLong());
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+    }
+    @Test void catalogSnapshotCacheSupportsMoreThanEightMegabytesAndInvalidatesOnChange() throws Exception {
+        fixture.catalog().put("padding", "x".repeat(9_000_000));
+        fixture.write();
+        assertThat(authority.canRead(word)).isTrue();
+        fixture.catalog().withArray("revokedReceipts").addObject()
+                .put("issuerId", "fixture-issuer").put("verificationId", "fixture-101");
+        fixture.write();
+        assertThat(authority.canRead(word)).isFalse();
+    }
 }

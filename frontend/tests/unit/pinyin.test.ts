@@ -129,5 +129,14 @@ describe('Multi-syllable Chinese Word Pinyin Verification (Milestone M2.1)', () 
     expect(checkPinyinAnswer('lu4', 'lv4')).toBe(false);
     expect(checkPinyinAnswer('lv4', 'lǜ')).toBe(true);
   });
+
+  it('normalizes curly apostrophes and accepts slash variant readings', () => {
+    expect(checkPinyinAnswer("nü3'er2", 'nǚ’ér')).toBe(true);
+    expect(checkPinyinAnswer('nv3er2', 'nǚ’ér')).toBe(true);
+    expect(checkPinyinAnswer('shéi', 'shéi/shuí')).toBe(true);
+    expect(checkPinyinAnswer('shuí', 'shéi/shuí')).toBe(true);
+    expect(checkPinyinAnswer('shui2', 'shéi/shuí')).toBe(true);
+    expect(checkPinyinAnswer('shei3', 'shéi/shuí')).toBe(false);
+  });
 });
 

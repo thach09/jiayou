@@ -214,6 +214,28 @@ class DictionaryNotebookApiTest extends ContentApiTestBase {
         assertThat(studyActivityRepository.findByUserId(userId)).isEmpty();
     }
 
+    @Test void courseWordsSupportVietnameseDiacriticsAccentedPinyinHomographsAndNullLevel() throws Exception {
+        persistApprovedVocabulary(Vocabulary.builder().word("你好").pinyin("nǐ hǎo").pinyinNormalized("ni hao")
+                .meaningVi("xin chào thân thiện").partOfSpeech("Chào hỏi").hskLevel(null).build());
+        persistApprovedVocabulary(Vocabulary.builder().word("会").pinyin("huì").pinyinNormalized("hui")
+                .meaningVi("biết, có thể").partOfSpeech("Động từ").hskLevel(1).build());
+        persistApprovedVocabulary(Vocabulary.builder().word("会").pinyin("huì").pinyinNormalized("hui")
+                .meaningVi("cuộc họp, buổi họp").partOfSpeech("Danh từ").hskLevel(3).build());
+
+        mvc.perform(get("/dictionary/search").param("q", "thân thiện"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.vocabularies[0].word", is("你好")))
+                .andExpect(jsonPath("$.data.vocabularies[0].hskLevel", org.hamcrest.Matchers.nullValue()));
+
+        mvc.perform(get("/dictionary/search").param("q", "nǐ hǎo"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.vocabularies[0].word", is("你好")));
+
+        mvc.perform(get("/dictionary/search").param("q", "hui"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.vocabularies[?(@.word == '会')]", hasSize(2)));
+    }
+
     long addWord(long id) throws Exception {
         // A synthetic receipt is required for the materialized test row too; legacy status alone cannot publish it.
         if (id < 0) persistApprovedVocabulary(dictionaryService.resolveNotebookWord(id));

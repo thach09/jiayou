@@ -21,11 +21,14 @@ import org.springframework.web.context.request.RequestContextHolder;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.security.KeyFactory;
 import java.security.MessageDigest;
 import java.security.spec.X509EncodedKeySpec;
 import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Server-owned, offline publication authority. No URL fetch, admin registration or signing.
  * Missing/malformed catalog, revoked evidence or missing reuse rights always deny publication.
@@ -46,9 +49,23 @@ public final class VocabularyPublicationAuthority {
         this.catalogPath = catalogPath;
     }
 
+    private static final long MAX_CATALOG_BYTES = 33_554_432L;
+
+    private record VerifiedObject(long size, FileTime lastModifiedTime) {}
+    private record VerifiedReceipt(Proof proof, Instant validNotBefore, Instant validNotAfter, List<String> objectDigests) {}
+    private record CatalogSnapshot(String sha256, Path file, String instance,
+                                   Map<KeyIdentity, TrustedKey> keys, Set<String> inactiveIssuers,
+                                   Set<ReceiptIdentity> revoked, Policy policy,
+                                   JsonNode rights, JsonNode envelopes, Path objects,
+                                   Map<String, VerifiedObject> checkedObjects,
+                                   Map<String, VerifiedReceipt> verifiedReceipts) {}
     private record Catalog(String instance, Trust trust, Policy policy, JsonNode rights,
-                           JsonNode envelopes, Path objects, Set<String> checkedObjects) {}
+                           JsonNode envelopes, Path objects,
+                           Map<String, VerifiedObject> checkedObjects,
+                           Map<String, VerifiedReceipt> verifiedReceipts) {}
     public record Proof(String verificationId, String contentDigest) {}
+
+    private volatile CatalogSnapshot cachedSnapshot;
 
     public boolean canRead(Vocabulary vocabulary) {
         return vocabulary != null && (ContentAccess.canSeePendingReview() || (vocabulary.getReviewStatus() == ReviewStatus.APPROVED
@@ -81,7 +98,17 @@ public final class VocabularyPublicationAuthority {
             String[] fields = {content.word(), content.traditional(), content.reading(), content.meaning(),
                     content.partOfSpeech(), content.hanViet(), content.exampleZh(), content.examplePinyin(), content.exampleVi()};
             for (Field field : Field.values()) if (fields[field.ordinal()] != null && !fields[field.ordinal()].isBlank()) present.add(field);
-            long revision = audit.vocabularyEligibilityRevision(vocabulary.getId());
+            long revision = vocabularyRevision(vocabulary.getId());
+            String cacheKey = identity + "|" + revision + "|" + digest;
+            Instant now = catalog.trust().now();
+            VerifiedReceipt cached = catalog.verifiedReceipts().get(cacheKey);
+            if (cached != null) {
+                if (now.isBefore(cached.validNotBefore()) || !now.isBefore(cached.validNotAfter())) return Optional.empty();
+                for (String objectDigest : cached.objectDigests()) {
+                    if (!objectExists(catalog, objectDigest)) return Optional.empty();
+                }
+                return Optional.of(cached.proof());
+            }
             var binding = new ExpectedBinding(identity, revision, VocabularyContentDigest.VERSION, digest, present);
             var result = verifier.verify(Base64.getDecoder().decode(envelope), catalog.trust(), binding, catalog.policy());
             if (result.receipt().isEmpty()) return Optional.empty();
@@ -90,11 +117,18 @@ public final class VocabularyPublicationAuthority {
             if ((!receipt.capabilities().hanViet() && present.contains(Field.HAN_VIET))
                     || (!receipt.capabilities().examples() && present.stream().anyMatch(f -> f.name().startsWith("EXAMPLE_")))) return Optional.empty();
             if (!objectExists(catalog, receipt.evidenceBundleSha256())) return Optional.empty();
+            List<String> objectDigests = new ArrayList<>();
+            objectDigests.add(receipt.evidenceBundleSha256());
+            TrustedKey signingKey = catalog.trust().keys().get(new KeyIdentity(receipt.issuerId(), receipt.keyId()));
+            Instant validNotBefore = signingKey != null ? signingKey.notBefore() : now;
+            Instant validNotAfter = signingKey != null ? signingKey.notAfter() : now;
             for (SourceEvidence source : receipt.sources()) {
                 JsonNode rights = catalog.rights().path(source.sourceId());
                 if (!"CLEARED".equals(text(rights, "status")) || text(rights, "decisionRef").isBlank()
-                        || text(rights, "licenseId").isBlank()
-                        || !Instant.parse(text(rights, "notAfter")).isAfter(catalog.trust().now())) return Optional.empty();
+                        || text(rights, "licenseId").isBlank()) return Optional.empty();
+                Instant rightsNotAfter = Instant.parse(text(rights, "notAfter"));
+                if (!rightsNotAfter.isAfter(now)) return Optional.empty();
+                if (rightsNotAfter.isBefore(validNotAfter)) validNotAfter = rightsNotAfter;
                 Set<String> scopes = strings(rights.path("scopes"));
                 var registration = catalog.policy().sources().get(source.sourceId());
                 if (registration.kind() == SourceKind.SYLLABUS) {
@@ -107,8 +141,12 @@ public final class VocabularyPublicationAuthority {
                     if (optional && !scopes.contains("OPTIONAL_FIELDS")) return Optional.empty();
                 }
                 if (!objectExists(catalog, source.snapshotSha256()) || !objectExists(catalog, source.extractionSha256())) return Optional.empty();
+                objectDigests.add(source.snapshotSha256());
+                objectDigests.add(source.extractionSha256());
             }
-            return Optional.of(new Proof(receipt.issuerId() + ":" + receipt.verificationId(), digest));
+            Proof proof = new Proof(receipt.issuerId() + ":" + receipt.verificationId(), digest);
+            catalog.verifiedReceipts().put(cacheKey, new VerifiedReceipt(proof, validNotBefore, validNotAfter, List.copyOf(objectDigests)));
+            return Optional.of(proof);
         } catch (Exception ignored) {
             // Do not expose parser paths, private evidence, trust configuration or crypto errors.
             return Optional.empty();
@@ -132,8 +170,20 @@ public final class VocabularyPublicationAuthority {
     private Catalog loadCatalog() {
         try {
             Path file = Path.of(catalogPath).toRealPath();
-            if (!Files.isRegularFile(file) || Files.size(file) > 8_388_608) return null;
-            JsonNode root = JSON.readTree(Files.readAllBytes(file));
+            if (!Files.isRegularFile(file) || Files.size(file) > MAX_CATALOG_BYTES) {
+                this.cachedSnapshot = null;
+                return null;
+            }
+            byte[] bytes = Files.readAllBytes(file);
+            String sha256 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            CatalogSnapshot cached = this.cachedSnapshot;
+            if (cached != null && cached.sha256().equals(sha256) && cached.file().equals(file)) {
+                return new Catalog(cached.instance(),
+                        new Trust(cached.keys(), cached.inactiveIssuers(), cached.revoked(), Instant.now()),
+                        cached.policy(), cached.rights(), cached.envelopes(), cached.objects(),
+                        cached.checkedObjects(), cached.verifiedReceipts());
+            }
+            JsonNode root = JSON.readTree(bytes);
             if (!"VOCAB_PUBLICATION_CATALOG_V1".equals(text(root, "version"))) return null;
             String instance = text(root, "instanceId");
             if (!instance.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")) return null;
@@ -158,22 +208,74 @@ public final class VocabularyPublicationAuthority {
             }
             if (!policy.path("allowHanViet").isBoolean() || !policy.path("allowExamples").isBoolean()
                     || !root.path("rights").isObject() || !root.path("receipts").isObject()) return null;
-            return new Catalog(instance, new Trust(keys, strings(root.path("inactiveIssuers")), revoked, Instant.now()),
-                    new Policy(text(policy, "verificationMethod"), text(policy, "policyVersion"), text(policy, "decisionVersion"), sources,
-                            policy.path("allowHanViet").booleanValue(), policy.path("allowExamples").booleanValue()),
-                    root.path("rights"), root.path("receipts"), file.getParent().resolve("objects"), java.util.concurrent.ConcurrentHashMap.newKeySet());
-        } catch (Exception ignored) { return null; }
+            Policy parsedPolicy = new Policy(text(policy, "verificationMethod"), text(policy, "policyVersion"), text(policy, "decisionVersion"),
+                    Map.copyOf(sources), policy.path("allowHanViet").booleanValue(), policy.path("allowExamples").booleanValue());
+            Set<String> inactive = strings(root.path("inactiveIssuers"));
+            CatalogSnapshot snapshot = new CatalogSnapshot(
+                    sha256, file, instance, Map.copyOf(keys), Set.copyOf(inactive), Set.copyOf(revoked),
+                    parsedPolicy, root.path("rights"), root.path("receipts"),
+                    file.getParent().resolve("objects"), new ConcurrentHashMap<>(), new ConcurrentHashMap<>());
+            this.cachedSnapshot = snapshot;
+            return new Catalog(instance, new Trust(snapshot.keys(), snapshot.inactiveIssuers(), snapshot.revoked(), Instant.now()),
+                    parsedPolicy, snapshot.rights(), snapshot.envelopes(), snapshot.objects(),
+                    snapshot.checkedObjects(), snapshot.verifiedReceipts());
+        } catch (Exception ignored) {
+            this.cachedSnapshot = null;
+            return null;
+        }
     }
 
+    @SuppressWarnings("unchecked")
+    private long vocabularyRevision(Long vocabId) {
+        RequestAttributes request = RequestContextHolder.getRequestAttributes();
+        if (request == null) return audit.vocabularyEligibilityRevision(vocabId);
+        String key = getClass().getName() + ":revisions";
+        Object cached = request.getAttribute(key, RequestAttributes.SCOPE_REQUEST);
+        Map<Long, Long> map;
+        if (cached instanceof Map<?, ?> existing) {
+            map = (Map<Long, Long>) existing;
+        } else {
+            map = new HashMap<>();
+            for (Object[] row : audit.findMaxVocabularyEligibilityRevisions()) {
+                if (row != null && row.length >= 2 && row[0] instanceof Number idNum && row[1] instanceof Number revNum) {
+                    map.put(idNum.longValue(), revNum.longValue());
+                }
+            }
+            request.setAttribute(key, map, RequestAttributes.SCOPE_REQUEST);
+        }
+        return map.getOrDefault(vocabId, 0L);
+    }
+
+    @SuppressWarnings("unchecked")
     private static boolean objectExists(Catalog catalog, String digest) throws Exception {
         if (!digest.matches("[0-9a-f]{64}")) return false;
-        if (catalog.checkedObjects().contains(digest)) return true;
+        RequestAttributes request = RequestContextHolder.getRequestAttributes();
+        Set<String> reqChecked = null;
+        if (request != null) {
+            String key = VocabularyPublicationAuthority.class.getName() + ":reqObjects:" + System.identityHashCode(catalog.checkedObjects());
+            Object existing = request.getAttribute(key, RequestAttributes.SCOPE_REQUEST);
+            if (existing instanceof Set<?> set) {
+                reqChecked = (Set<String>) set;
+            } else {
+                reqChecked = new HashSet<>();
+                request.setAttribute(key, reqChecked, RequestAttributes.SCOPE_REQUEST);
+            }
+            if (reqChecked.contains(digest)) return true;
+        }
         if (Files.isSymbolicLink(catalog.objects()) || !Files.isDirectory(catalog.objects())) return false;
         Path object = catalog.objects().resolve(digest);
-        if (!Files.isRegularFile(object) || Files.isSymbolicLink(object) || Files.size(object) > 33_554_432) return false;
+        if (!Files.isRegularFile(object) || Files.isSymbolicLink(object)) return false;
+        BasicFileAttributes attrs = Files.readAttributes(object, BasicFileAttributes.class);
+        if (attrs.size() > MAX_CATALOG_BYTES) return false;
+        VerifiedObject cached = catalog.checkedObjects().get(digest);
+        if (cached != null && cached.size() == attrs.size() && cached.lastModifiedTime().equals(attrs.lastModifiedTime())) {
+            if (reqChecked != null) reqChecked.add(digest);
+            return true;
+        }
         String actual = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(object)));
         if (!actual.equals(digest)) return false;
-        catalog.checkedObjects().add(digest);
+        catalog.checkedObjects().put(digest, new VerifiedObject(attrs.size(), attrs.lastModifiedTime()));
+        if (reqChecked != null) reqChecked.add(digest);
         return true;
     }
     private static String text(JsonNode node, String key) {
