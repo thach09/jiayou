@@ -172,4 +172,66 @@ class RateLimiterLifecycleTest {
         assertThat(entries(limiter)).isEmpty();
         assertThat(limiter.tryConsume("sixty", 1, Duration.ofMinutes(60))).isTrue();
     }
+
+    @Test void capacityRejectsNewIdentitiesWithoutResettingExistingWindows() {
+        when(clock.millis()).thenAnswer(ignored -> now.get());
+        RateLimiterService limiter = new RateLimiterService(clock, 10, 2);
+        Duration hour = Duration.ofHours(1);
+        assertThat(limiter.tryConsume("admin", 30, hour)).isTrue();
+        assertThat(limiter.tryConsume("login", 1, hour)).isTrue();
+        for (int i = 0; i < 1_000; i++) {
+            assertThat(limiter.tryConsume("new-" + i, 1, hour)).isFalse();
+            assertThat(limiter.isBlocked("new-" + i, 1, hour)).isTrue();
+        }
+        assertThat(entries(limiter)).hasSize(2);
+        for (int i = 1; i < 30; i++) assertThat(limiter.tryConsume("admin", 30, hour)).isTrue();
+        assertThat(limiter.tryConsume("admin", 30, hour)).isFalse();
+        assertThat(limiter.tryConsume("login", 1, hour)).isFalse();
+    }
+
+    @Test void expiredCapacityCanBeReclaimedAndResetRestoresTheFullBudget() {
+        when(clock.millis()).thenAnswer(ignored -> now.get());
+        RateLimiterService limiter = new RateLimiterService(clock, 10, 2);
+        limiter.tryConsume("short", 1, Duration.ofSeconds(1));
+        limiter.tryConsume("long", 1, Duration.ofHours(1));
+        assertThat(limiter.tryConsume("denied", 1, Duration.ofSeconds(1))).isFalse();
+        now.set(1_000);
+        assertThat(limiter.tryConsume("replacement", 1, Duration.ofSeconds(1))).isTrue();
+        assertThat(entries(limiter)).containsKeys("long", "replacement").doesNotContainKey("short");
+        assertThat(limiter.tryConsume("long", 1, Duration.ofHours(1))).isFalse();
+        limiter.reset();
+        assertThat(limiter.tryConsume("one", 1, Duration.ofHours(1))).isTrue();
+        assertThat(limiter.tryConsume("two", 1, Duration.ofHours(1))).isTrue();
+        assertThat(limiter.tryConsume("three", 1, Duration.ofHours(1))).isFalse();
+    }
+
+    @Test void concurrentDistinctIdentitiesCannotExceedCapacity() throws Exception {
+        when(clock.millis()).thenAnswer(ignored -> now.get());
+        RateLimiterService limiter = new RateLimiterService(clock, 10, 7);
+        var pool = Executors.newFixedThreadPool(12);
+        var futures = new ArrayList<Future<Boolean>>();
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            for (int i = 0; i < 120; i++) {
+                String key = "identity-" + i;
+                futures.add(pool.submit(() -> {
+                    if (!start.await(5, TimeUnit.SECONDS)) throw new AssertionError("Start barrier timed out");
+                    return limiter.tryConsume(key, 1, Duration.ofMinutes(1));
+                }));
+            }
+            start.countDown();
+            int permitted = 0;
+            for (Future<Boolean> future : futures) if (future.get(5, TimeUnit.SECONDS)) permitted++;
+            assertThat(permitted).isEqualTo(7);
+            assertThat(entries(limiter)).hasSize(7);
+            now.set(60_000);
+            limiter.scheduledPurge();
+            assertThat(entries(limiter)).isEmpty();
+            for (int i = 0; i < 7; i++) assertThat(limiter.tryConsume("fresh-" + i, 1, Duration.ofMinutes(1))).isTrue();
+            assertThat(limiter.tryConsume("eighth", 1, Duration.ofMinutes(1))).isFalse();
+        } finally {
+            start.countDown();
+            pool.shutdownNow();
+        }
+    }
 }

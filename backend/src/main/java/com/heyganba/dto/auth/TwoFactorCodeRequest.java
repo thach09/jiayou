@@ -8,4 +8,7 @@ public record TwoFactorCodeRequest(
         @Pattern(regexp = "^\\d{6}$", message = "Mã xác thực 2FA phải gồm đúng 6 chữ số")
         String code
 ) {
+    @Override public String toString() {
+        return "TwoFactorCodeRequest[credentials=REDACTED]";
+    }
 }

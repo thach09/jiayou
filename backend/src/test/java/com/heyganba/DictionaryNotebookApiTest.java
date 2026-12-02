@@ -142,14 +142,18 @@ class DictionaryNotebookApiTest extends ContentApiTestBase {
                 .andExpect(jsonPath("$.data.vocabularies[?(@.word == '\u679c\u7269')]", hasSize(1)));
     }
 
-    @Test void draftsAndArchivedCourseWordsNeverLeakFromPublicSearch() throws Exception {
+    @Test void draftsAndArchivedCourseWordsArePrivateToAdmin() throws Exception {
         for (ReviewStatus status : new ReviewStatus[]{ReviewStatus.PENDING_REVIEW, ReviewStatus.ARCHIVED}) {
             vocabularyRepository.save(Vocabulary.builder().word("非公開語").reading("ひこうかいご").meaning("hiddenfixture").reviewStatus(status).build());
         }
         mvc.perform(get("/dictionary/search").param("q", "hiddenfixture"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.vocabularies", hasSize(0)));
+        mvc.perform(get("/dictionary/search").param("q", "hiddenfixture").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.vocabularies", hasSize(0)));
+        // ContentAccess intentionally lets admins inspect both pending and archived
+        // course records. DictionaryService now preserves each course record's ID.
         mvc.perform(get("/dictionary/search").param("q", "hiddenfixture").header("Authorization", "Bearer " + adminAccessToken("dictionary-admin@test.example")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.vocabularies", hasSize(1)));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.vocabularies", hasSize(2)));
     }
 
     @Test void searchEscapesWildcardsAndRejectsOversizedOrInvalidPages() throws Exception {

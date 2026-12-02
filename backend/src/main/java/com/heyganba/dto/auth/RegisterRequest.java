@@ -9,6 +9,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Data
+@lombok.ToString(onlyExplicitlyIncluded = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -27,11 +28,9 @@ public class RegisterRequest {
 
     @NotBlank(message = "Full name is required")
     @Size(min = 2, max = 100, message = "Full name must be between 2 and 100 characters")
-    @jakarta.validation.constraints.Size(max=100)
     private String fullName;
 
     /** Mã lớp học (tuỳ chọn, text tự do) — dùng cho leaderboard theo lớp. */
     @Size(max = 50, message = "Class code must be at most 50 characters")
-    @jakarta.validation.constraints.Size(max=50)
     private String classCode;
 }

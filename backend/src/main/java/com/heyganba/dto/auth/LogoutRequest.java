@@ -6,13 +6,13 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Data
+@lombok.ToString(onlyExplicitlyIncluded = true)
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class LogoutRequest {
 
     /** Refresh token cần thu hồi cùng lúc với access token khi đăng xuất. */
-    @jakarta.validation.constraints.Size(max=4096)
     @jakarta.validation.constraints.Size(max=4096)
     private String refreshToken;
 }
