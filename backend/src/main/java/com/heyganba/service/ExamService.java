@@ -44,6 +44,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
@@ -374,9 +375,12 @@ public class ExamService {
         for (int i = 0; i < wordQuestions; i++) {
             Vocabulary word = words.get(i);
             boolean audio = i < listening;
+            List<String> options = audio
+                    ? buildListeningOptions(word, words, meanings)
+                    : buildOptions(word.getMeaningVi(), meanings);
             questions.add(bindVocabulary(new Question(questions.size(), audio ? "LISTENING" : "READING",
                     audio ? "Nghe và chọn nghĩa đúng." : "Chọn nghĩa của từ: " + word.getWord(),
-                    buildOptions(word.getMeaningVi(), meanings), word.getMeaningVi(),
+                    options, word.getMeaningVi(),
                     word.getWord() + " · " + word.getPinyin() + " · " + word.getMeaningVi(), audio ? word.getWord() : null), words));
         }
         for (Question passage : passages) questions.add(new Question(questions.size(), passage.type(), passage.questionText(),
@@ -559,10 +563,46 @@ public class ExamService {
         return questions;
     }
 
+    private List<String> buildListeningOptions(Vocabulary target, List<Vocabulary> words, List<String> fallbackPool) {
+        String targetPinyin = normalizedPinyinKey(target);
+        List<String> nonHomophoneMeanings = targetPinyin == null ? List.of() : words.stream()
+                .filter(candidate -> !Objects.equals(normalizedPinyinKey(candidate), targetPinyin))
+                .map(Vocabulary::getMeaningVi)
+                .filter(meaning -> meaning != null && !meaning.isBlank())
+                .distinct()
+                .toList();
+        return buildOptions(target.getMeaningVi(), nonHomophoneMeanings, fallbackPool);
+    }
+
+    private static String normalizedPinyinKey(Vocabulary vocabulary) {
+        String raw = vocabulary.getReading();
+        if (raw == null || raw.isBlank()) raw = vocabulary.getPinyinNormalized();
+        if (raw == null || raw.isBlank()) return null;
+        return Normalizer.normalize(raw, Normalizer.Form.NFC)
+                .toLowerCase(Locale.ROOT)
+                .trim()
+                .replaceAll("\\s+", " ");
+    }
+
     private List<String> buildOptions(String correctAnswer, List<String> pool) {
+        return buildOptions(correctAnswer, pool, List.of());
+    }
+
+    private List<String> buildOptions(String correctAnswer, List<String> primaryPool, List<String> fallbackPool) {
         Set<String> options = new LinkedHashSet<>();
         options.add(correctAnswer);
 
+        addShuffledOptions(options, primaryPool);
+        if (options.size() < OPTION_COUNT && !fallbackPool.isEmpty()) {
+            addShuffledOptions(options, fallbackPool);
+        }
+
+        List<String> shuffled = new ArrayList<>(options);
+        Collections.shuffle(shuffled, random);
+        return shuffled;
+    }
+
+    private void addShuffledOptions(Set<String> options, List<String> pool) {
         List<String> candidates = new ArrayList<>(pool);
         Collections.shuffle(candidates, random);
         for (String candidate : candidates) {
@@ -571,10 +611,6 @@ public class ExamService {
             }
             options.add(candidate);
         }
-
-        List<String> shuffled = new ArrayList<>(options);
-        Collections.shuffle(shuffled, random);
-        return shuffled;
     }
 
     private List<String> shuffleCopy(List<String> source) {

@@ -143,7 +143,7 @@ export const PinyinQuiz: React.FC = () => {
       setAudioWarning(null);
     } else {
       setQuizFinished(true);
-      const finalScore = score + (isCorrect ? 1 : 0);
+      const finalScore = score;
       const finalPassed = finalScore >= Math.ceil(PINYIN_QUIZ_QUESTIONS.length * 0.7);
       await submitProgressToServer(finalScore, finalPassed);
     }
