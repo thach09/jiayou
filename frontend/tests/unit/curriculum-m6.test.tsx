@@ -68,7 +68,7 @@ function Navigation() {
 test('vocabulary level buttons update URL and back restores the earlier filter', async () => {
   mount(<><Navigation /><FlashcardView /></>, '/vocabulary?level=HSK3&preview=0');
   await screen.findByText('Topic 3');
-  fireEvent.click(screen.getByRole('button', { name: /^Nhóm chọn lọc 6 \(/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^HSK 6 \(Chọn lọc\) \(/ }));
   await screen.findByText('Topic 6');
   expect(screen.getByTestId('url').textContent).toContain('level=HSK6');
   expect(screen.getByTestId('url').textContent).toContain('preview=0');
@@ -76,9 +76,9 @@ test('vocabulary level buttons update URL and back restores the earlier filter',
   await screen.findByText('Topic 3');
 });
 test.each(levels)('grammar level %i displays its rule and accurate count', async n => {
-  mount(<GrammarView />); await screen.findByText('Rule 1');
+  mount(<GrammarView />); await screen.findAllByText('Rule 1');
   fireEvent.click(screen.getByRole('button', { name: `Nhóm ${n} (1)` }));
-  expect(screen.getByText(`Rule ${n}`)).toBeTruthy();
+  expect(screen.getAllByText(`Rule ${n}`).length).toBeGreaterThan(0);
   for(const other of levels.filter(level => level!==n)) expect(screen.queryByText(`Rule ${other}`)).toBeNull();
 });
 test.each(levels)('Hanzi level %i requests the correct server filter', async n => {

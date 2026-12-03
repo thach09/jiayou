@@ -1,0 +1,123 @@
+{
+  "manifestVersion": "jiayou.curriculum-artifact/v1",
+  "artifactPath": "curriculum/jiayou-reviewed-curriculum/migrations/V8__master_content_audit_fixes.sql",
+  "sha256": "0c1615b665354d44f78d43013c9fbf1f0c1c697950ae94596f73b417d1478b81",
+  "bytes": 60582,
+  "flywayLineage": {
+    "databaseName": "jiayou_local",
+    "curriculumSchema": "jiayou_curriculum",
+    "curriculumHistoryTable": "jiayou_curriculum.flyway_schema_history",
+    "bootstrapSchema": "public",
+    "bootstrapHistoryTable": "public.jiayou_schema_history",
+    "migratorRole": "jiayou_migrator",
+    "targetIdentityUuid": "766bda6f-10ad-4b4c-824f-b565af289196",
+    "distinctFromBackendDirs": [
+      "backend/src/main/resources/db/migration",
+      "backend/src/main/resources/db/migration-staging (already contains unrelated V8__hsk2_standard_course_and_approve_all_curriculum.sql)",
+      "backend/src/main/resources/db/jiayou-production"
+    ]
+  },
+  "reproducibilityNote": "Fresh Git checkout alone cannot build jiayou_curriculum from an empty DB because V1..V7 curriculum migrations remain external outside Git. Both V1..V7 external files and this packaged V8 SQL are required.",
+  "baselineDependencies": {
+    "bootstrapSchemaVersion": "V2 (jiayou-production/V1__jiayou_schema_only.sql + V2__streak_restoration_ledger.sql)",
+    "curriculumMigrationsRequiredBeforeV8": [
+      {
+        "file": "V1__local_reviewed_curriculum.sql",
+        "sha256": "d85d90882fcb6c8b534c816f4427422b2b378ebdc0bfd656482e9adc12622ff1",
+        "bytes": 144992,
+        "locationOutsideGit": "D:\\GitHub\\jiayou-curriculum-review-20261127\\migrations\\V1__local_reviewed_curriculum.sql"
+      },
+      {
+        "file": "V2__extend_local_reviewed_vocabulary.sql",
+        "sha256": "f5f31ee4ccc64cbf58938fc03b1722f57371de521206c9ad5f3610235e31998a",
+        "bytes": 60244,
+        "locationOutsideGit": "D:\\GitHub\\jiayou-curriculum-review-20261127\\migrations\\V2__extend_local_reviewed_vocabulary.sql"
+      },
+      {
+        "file": "V3__correct_remaining_local_headwords.sql",
+        "sha256": "b250876ea5727dc057e9c801742422538d8cf9110cbfc8c259d06897174009cc",
+        "bytes": 7246,
+        "locationOutsideGit": "D:\\GitHub\\jiayou-curriculum-review-20261127\\migrations\\V3__correct_remaining_local_headwords.sql"
+      },
+      {
+        "file": "V4__add_verified_local_phrases.sql",
+        "sha256": "159d5447c98ee64784b71d9cd25c447645d9e1fe3aa313d0355cde280f3f9624",
+        "bytes": 2171,
+        "locationOutsideGit": "D:\\GitHub\\jiayou-curriculum-review-20261127\\migrations\\V4__add_verified_local_phrases.sql"
+      },
+      {
+        "file": "V5__hsk1_hsk3_complete_curriculum.sql",
+        "sha256": "c611c4a23b482ccd86ff31a8dd8e7fc93bbbb440aceec515abb34f539059be27",
+        "bytes": 628214,
+        "locationOutsideGit": "D:\\GitHub\\jiayou-curriculum-review-20261127\\migrations\\V5__hsk1_hsk3_complete_curriculum.sql"
+      },
+      {
+        "file": "V6__audit_fixes_and_level_aligned_examples.sql",
+        "sha256": "824451acbf77a3f3f4370489bc1c3d37638857c0277aad583cbd7b0d17065928",
+        "bytes": 314629,
+        "locationOutsideGit": "D:\\GitHub\\jiayou-curriculum-review-20261127\\migrations\\V6__audit_fixes_and_level_aligned_examples.sql"
+      },
+      {
+        "file": "V7__ux_content_clarity_fixes.sql",
+        "sha256": "603d27812a2dc4be6c14942095f5d95a46214d8c2591ac8f0d56fd8fbc71fa35",
+        "bytes": 54825,
+        "locationOutsideGit": "D:\\GitHub\\jiayou-curriculum-review-20261127\\migrations\\V7__ux_content_clarity_fixes.sql"
+      }
+    ]
+  },
+  "preconditions": [
+    "current_database() = 'jiayou_local'",
+    "current_user = 'jiayou_migrator'",
+    "public.jiayou_database_identity.target_id = '766bda6f-10ad-4b4c-824f-b565af289196'::uuid",
+    "jiayou_curriculum.flyway_schema_history at version 7 with checksums matching V1..V7",
+    "Pre-change pg_dump backup taken without modifying existing postgres volume/users"
+  ],
+  "applyOrder": [
+    "1. Verify V1..V7 checksums against jiayou_curriculum.flyway_schema_history",
+    "2. Run Flyway migrate with -schemas=jiayou_curriculum -defaultSchema=jiayou_curriculum -locations=filesystem:<merged V1..V8 dir> -user=jiayou_migrator -cleanDisabled=true -baselineOnMigrate=false",
+    "3. Re-run Flyway migrate to confirm idempotency ('No migration necessary')",
+    "4. Update externalized local-publication catalog receipts for the 208 modified vocabulary rows and verify all 1,179 receipts via VocabularyPublicationAuthority"
+  ],
+  "expectedMutations": {
+    "totalFieldEdits": 399,
+    "totalDistinctRowsModified": 238,
+    "byTable": {
+      "vocabulary": 356,
+      "grammar_rules": 20,
+      "reading_passages": 17,
+      "hanzi": 2,
+      "radicals": 1,
+      "grammar_exercises": 1,
+      "kanji_radicals": 2
+    },
+    "distinctRowsByTable": {
+      "grammar_exercises": 1,
+      "grammar_rules": 18,
+      "hanzi": 2,
+      "kanji_radicals": 2,
+      "radicals": 1,
+      "reading_passages": 6,
+      "vocabulary": 208
+    }
+  },
+  "postconditions": {
+    "counts": {
+      "vocabulary": 1179,
+      "lessons": 64,
+      "hanzi": 75,
+      "radicals": 25,
+      "kanji_radicals": 47,
+      "grammar_rules": 42,
+      "grammar_exercises": 90,
+      "reading_passages": 9,
+      "mock_exam_presets": 6
+    },
+    "userDataPreserved": [
+      "public.users unchanged",
+      "public.srs_reviews preserved",
+      "public.character_mastery preserved",
+      "public.learning_attempts, study_activities, vocab_notebooks preserved"
+    ]
+  },
+  "secretsExcluded": "Private Ed25519 signing keys, operator credentials, JWT secrets, and environment-bound catalog.json are excluded from Git by design."
+}

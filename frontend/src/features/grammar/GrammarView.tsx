@@ -344,22 +344,24 @@ export const GrammarView: React.FC = () => {
       ? 'toàn bộ nhóm bẫy'
       : `điểm ngữ pháp ${selectedHskLevel === 'ALL' ? 'tất cả cấp' : selectedHskLevel}`;
 
-  const selectedRuleExamples = selectedRule ? parseExamples(selectedRule.examplesJson) : [];
+  const hasLessonSlugs = rules.some((rule) => Boolean(rule.lessonSlug));
+  const displayedRule = selectedRule ?? (!isNarrow ? visibleRules[0] ?? null : null);
+  const selectedRuleExamples = displayedRule ? parseExamples(displayedRule.examplesJson) : [];
 
   /** Shared rule-detail content for desktop panel and narrow-screen popup. */
-  const detailBody = selectedRule ? (
+  const detailBody = displayedRule ? (
     <div className="flex flex-col gap-4">
       <div>
         <div className="flex items-center justify-between text-[11px] text-fg-38 mb-1">
           <span className="font-semibold text-cinnabar-ink uppercase tracking-wider">
-            {selectedRule.lessonTitle || 'Ngữ pháp tiếng Trung'}
+            {displayedRule.lessonTitle || 'Ngữ pháp tiếng Trung'}
           </span>
-          <span className="font-sans text-fg-60">#{selectedRule.number}</span>
+          <span className="font-sans text-fg-60">#{displayedRule.number}</span>
         </div>
         <h2 className="font-serif text-2xl font-bold text-fg leading-snug">
-          {selectedRule.title}
+          {displayedRule.title}
         </h2>
-        {selectedRule.reviewStatus && selectedRule.reviewStatus !== 'APPROVED' && (
+        {displayedRule.reviewStatus && displayedRule.reviewStatus !== 'APPROVED' && (
           <span className="inline-block mt-1.5 rounded bg-gold/10 border border-gold/30 px-2 py-0.5 text-[10.5px] font-sans text-gold-ink">
             Bản thảo chờ duyệt (PENDING_REVIEW)
           </span>
@@ -372,24 +374,24 @@ export const GrammarView: React.FC = () => {
           Cấu trúc:
         </span>
         <div className="font-serif text-[17px] font-bold text-fg leading-relaxed">
-          {selectedRule.structure}
+          {displayedRule.structure}
         </div>
       </div>
 
       {/* Explanation */}
       <div>
         <span className={labelClass}>Ý nghĩa &amp; Cách dùng</span>
-        <p className="mt-1 text-[12.5px] leading-[1.8] text-fg-80">{selectedRule.explanation}</p>
+        <p className="mt-1 text-[12.5px] leading-[1.8] text-fg-80">{displayedRule.explanation}</p>
       </div>
 
       {/* Common Mistake Notes (Lưu ý góc nhìn người Việt) */}
-      {selectedRule.notes && (
+      {displayedRule.notes && (
         <div className="rounded-lg border border-gold/30 bg-gold/10 p-3.5 text-xs text-gold-ink">
           <div className="flex items-center gap-1.5 font-semibold text-gold-ink mb-1">
             <TriangleAlert size={14} className="shrink-0" />
-            Lưu ý lỗi thường gặp (Góc nhìn người Việt):
+            Lưu ý lỗi thường gặp:
           </div>
-          <p className="leading-relaxed text-gold-ink text-[11.5px]">{selectedRule.notes}</p>
+          <p className="leading-relaxed text-gold-ink text-[11.5px]">{displayedRule.notes}</p>
         </div>
       )}
 
@@ -445,7 +447,7 @@ export const GrammarView: React.FC = () => {
           type="button"
           onClick={() => {
             setDetailOpen(false);
-            navigate(`/grammar/${selectedRule.id}`);
+            navigate(`/grammar/${displayedRule.id}`);
           }}
           className="cursor-pointer border-0 bg-transparent p-0 text-[11.5px] text-fg-38 underline underline-offset-2 transition-colors hover:text-fg"
         >
@@ -454,12 +456,13 @@ export const GrammarView: React.FC = () => {
 
         <SubmitButton
           onClick={() => {
+            setSelectedRule(displayedRule);
             setMistakeOnly(false);
             setMode('PRACTICE');
             setDetailOpen(false);
           }}
         >
-          Luyện tập phần này ({selectedRule.exerciseCount} câu)
+          Luyện tập phần này ({displayedRule.exerciseCount} câu)
         </SubmitButton>
       </div>
     </div>
@@ -472,8 +475,8 @@ export const GrammarView: React.FC = () => {
   return (
     <div className="mx-auto flex w-full max-w-[1100px] flex-col">
       {/* Station header */}
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-6">
-        <div>
+      <div className="flex min-w-0 items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cinnabar-ink">
             <span className="inline-block h-2 w-2 rounded-full bg-cinnabar" />
             Ngữ pháp tiếng Trung
@@ -482,7 +485,9 @@ export const GrammarView: React.FC = () => {
             Ngữ pháp &amp; Luyện phản xạ
           </h1>
           <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-fg-60">
-            Nội dung chọn lọc theo nhóm nội bộ. Đăng nhập để luyện tập và lưu tiến độ.
+            {user
+              ? 'Ngân hàng cấu trúc câu tiếng Trung kèm ví dụ song ngữ và bài tập phản xạ.'
+              : 'Nội dung chọn lọc theo cấp độ. Đăng nhập để luyện tập và lưu tiến độ.'}
           </p>
         </div>
         <button
@@ -490,7 +495,7 @@ export const GrammarView: React.FC = () => {
           onClick={() => setHelpOpen(true)}
           aria-label="Hướng dẫn trợ từ & ngữ pháp"
           title="Hướng dẫn trợ từ & ngữ pháp"
-          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center border border-rule bg-transparent font-sans text-[11px] font-semibold text-fg-38 transition-colors hover:border-rule-strong hover:text-fg"
+          className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center border border-rule bg-transparent font-sans text-[11px] font-semibold text-fg-38 transition-colors hover:border-rule-strong hover:text-fg"
         >
           !
         </button>
@@ -531,22 +536,24 @@ export const GrammarView: React.FC = () => {
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-semibold text-fg-60 mr-1">Chủ đề bài học:</span>
-              <button type="button" className={chipClass(lesson === '')} onClick={() => setLesson('')}>
-                Tất cả bài
-              </button>
-              {LESSON_OPTIONS.map((option) => (
-                <button
-                  key={option.slug}
-                  type="button"
-                  className={chipClass(lesson === option.slug)}
-                  onClick={() => setLesson(option.slug)}
-                >
-                  {option.label}
+            {hasLessonSlugs && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-semibold text-fg-60 mr-1">Chủ đề bài học:</span>
+                <button type="button" className={chipClass(lesson === '')} onClick={() => setLesson('')}>
+                  Tất cả bài
                 </button>
-              ))}
-            </div>
+                {LESSON_OPTIONS.map((option) => (
+                  <button
+                    key={option.slug}
+                    type="button"
+                    className={chipClass(lesson === option.slug)}
+                    onClick={() => setLesson(option.slug)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Search */}
@@ -594,7 +601,7 @@ export const GrammarView: React.FC = () => {
             <div className="max-[1100px]:order-2">
               <div className="flex flex-col gap-2.5">
                 {visibleRules.map((rule) => {
-                  const active = selectedRule?.id === rule.id;
+                  const active = displayedRule?.id === rule.id;
                   return (
                     <button
                       key={rule.id}
@@ -646,7 +653,7 @@ export const GrammarView: React.FC = () => {
 
             {/* Rule detail (Desktop) */}
             <aside data-grammar-detail className="sticky top-10 hidden min-[1101px]:block">
-              <OrientalCard tag={selectedRule ? `Nhóm ${selectedRule.hskLevel || 1}` : undefined} tagVariant="cinnabar">
+              <OrientalCard tag={displayedRule ? `Nhóm ${displayedRule.hskLevel || 1}` : undefined} tagVariant="cinnabar">
                 {detailBody}
               </OrientalCard>
             </aside>

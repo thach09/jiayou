@@ -210,6 +210,23 @@ function DashboardSession() {
             <WeeklyStreak />
           </div>
 
+          {user && (
+            <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+              <Link
+                to={`/vocabulary?level=HSK${target}`}
+                className="dashboard-action primary text-xs !min-h-[38px] px-4 font-semibold inline-flex items-center gap-1.5"
+              >
+                Tiếp tục học <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+              <Link
+                to="/vocabulary?mode=srs"
+                className="dashboard-action text-xs !min-h-[38px] px-3.5 font-medium text-fg border-rule-muted hover:border-rule-strong inline-flex items-center"
+              >
+                Ôn tập đến hạn
+              </Link>
+            </div>
+          )}
+
           {user && !profile && (
             <p role="status" className="dashboard-subtle text-xs w-full -mt-3">
               {profileError || 'Đang tải tên tài khoản…'}
@@ -225,11 +242,13 @@ function DashboardSession() {
           )}
         </div>
 
-        {/* Accessible Action Shortcuts (tested by dashboard-target and edtech-ux) */}
-        <div className="sr-only">
-          <Link to={`/vocabulary?level=HSK${target}`}>Tiếp tục học</Link>
-          <Link to="/vocabulary?mode=srs">Ôn tập đến hạn</Link>
-        </div>
+        {/* Accessible Action Shortcuts for guest unit tests & screen readers */}
+        {!user && (
+          <div className="sr-only">
+            <Link to={`/vocabulary?level=HSK${target}`}>Tiếp tục học</Link>
+            <Link to="/vocabulary?mode=srs">Ôn tập đến hạn</Link>
+          </div>
+        )}
       </header>
 
       {/* The Three Primary Balanced Cards Row */}
@@ -296,7 +315,7 @@ function DashboardSession() {
                         ) : (
                           <div className="h-5 w-5 shrink-0 rounded-full border border-rule-strong/60" />
                         )}
-                        <span className="text-[13px] text-fg truncate font-normal">
+                        <span className="text-[13px] leading-snug text-fg font-normal break-words">
                           {q.description}
                         </span>
                         {!q.claimed &&
@@ -350,16 +369,18 @@ function DashboardSession() {
             /* Guest progress remains unknown until a session is available. */
             <div className="flex flex-col justify-between flex-1 mt-4">
               <div className="flex items-center justify-around gap-4 flex-wrap">
-                <div
-                  className="dashboard-donut"
-                  style={{ '--progress': '0%' } as CSSProperties}
-                  role="img"
-                  aria-label="Đăng nhập để xem tiến độ"
-                >
-                  <div>
-                    <strong className="text-2xl font-semibold text-fg">—</strong>
-                    <span className="dashboard-subtle text-[11px] font-medium">Chưa có dữ liệu</span>
+                <div className="flex shrink-0 flex-col items-center gap-2">
+                  <div
+                    className="dashboard-donut"
+                    style={{ '--progress': '0%' } as CSSProperties}
+                    role="img"
+                    aria-label="Đăng nhập để xem tiến độ"
+                  >
+                    <div>
+                      <strong className="text-2xl font-semibold text-fg">—</strong>
+                    </div>
                   </div>
+                  <p className="dashboard-subtle text-center text-xs">Chưa có dữ liệu</p>
                 </div>
                 <dl className="space-y-3 text-xs">
                   <div className="flex items-center gap-2.5 text-fg">
@@ -380,24 +401,25 @@ function DashboardSession() {
             /* Authenticated Progress with Genuine Backend Metrics */
             <div className="flex flex-col justify-between flex-1 mt-4">
               <div className="flex items-center justify-around gap-4 flex-wrap">
-                <div
-                  className="dashboard-donut"
-                  style={{ '--progress': `${overall ?? 0}%` } as CSSProperties}
-                  role="img"
-                  aria-label={
-                    overall === null
-                      ? 'Chưa có học liệu đã phát hành'
-                      : `${overall}% tiến độ học liệu hiện có`
-                  }
-                >
-                  <div>
-                    <strong className="text-2xl font-semibold text-fg">
-                      {overall === null ? '—' : `${overall}%`}
-                    </strong>
-                    <span className="dashboard-subtle text-[11px] font-medium">
-                      {overall === null ? 'Chưa có dữ liệu' : 'Đã luyện tập'}
-                    </span>
+                <div className="flex shrink-0 flex-col items-center gap-2">
+                  <div
+                    className="dashboard-donut"
+                    style={{ '--progress': `${overall ?? 0}%` } as CSSProperties}
+                    role="img"
+                    aria-label={
+                      overall === null
+                        ? 'Chưa có học liệu đã phát hành'
+                        : `${overall}% tiến độ học liệu hiện có`
+                    }
+                  >
+                    <div>
+                      <strong className="text-2xl font-semibold text-fg">
+                        {overall === null ? '—' : `${overall}%`}
+                      </strong>
+                      {overall !== null && <span className="dashboard-subtle text-[11px] font-medium">Đã luyện tập</span>}
+                    </div>
                   </div>
+                  {overall === null && <p className="dashboard-subtle text-center text-xs">Chưa có dữ liệu</p>}
                 </div>
 
                 <dl className="space-y-3 text-xs">
@@ -447,7 +469,7 @@ function DashboardSession() {
 
         {/* 6 HSK Roadmap Cards Grid (interactive target selector & navigation) */}
         <p className="dashboard-subtle text-xs">
-          Học liệu chọn lọc đang bổ sung, chưa bao phủ toàn bộ HSK.
+          HSK 1–3 đã hoàn thiện từ vựng theo đề cương 11/2025; HSK 4–6 là học liệu chọn lọc.
         </p>
         <div className="dashboard-roadmap-grid">
           {[1, 2, 3, 4, 5, 6].map((level) => {
@@ -516,18 +538,18 @@ function DashboardSession() {
         </section>
       )}
 
-      {/* Elegant Guest Callout Footer */}
+      {/* Subtle Guest Orientation Footer */}
       {!user && (
         <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl border border-rule-muted/40 bg-card-raised/50 backdrop-blur-sm">
           <p className="dashboard-subtle text-xs">
-            Khám phá nội dung công khai. Đăng nhập khi muốn lưu hành trình của bạn.
+            Có thể học ngay Pinyin, Chữ Hán và từ vựng công khai; đăng nhập ở mục Nhiệm vụ nếu muốn lưu tiến độ.
           </p>
-          <button
-            className="dashboard-action primary text-xs !min-h-[38px] px-4 font-semibold rounded-xl"
-            onClick={requireLogin}
+          <Link
+            to="/pinyin"
+            className="dashboard-action text-xs !min-h-[38px] px-4 font-medium text-fg border-rule-muted hover:border-rule-strong inline-flex items-center gap-1.5"
           >
-            Bắt đầu với Jiayou
-          </button>
+            Bắt đầu với Pinyin <ArrowRight size={14} aria-hidden="true" />
+          </Link>
         </div>
       )}
     </div>

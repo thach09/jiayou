@@ -6,6 +6,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Rate limiter in-memory dạng fixed-window, dùng cho các endpoint chấm điểm (quiz/flashcard/thi thử).
@@ -22,15 +24,23 @@ public class RateLimiterService {
     private final ConcurrentHashMap<String, Window> windows = new ConcurrentHashMap<>();
     private final Clock clock;
     private final int cleanupThreshold;
+    private final Semaphore capacity;
+    private final AtomicLong nextCapacityCleanup = new AtomicLong(Long.MIN_VALUE);
 
     public RateLimiterService() {
         this(Clock.systemUTC(), MAX_TRACKED_KEYS);
     }
 
     RateLimiterService(Clock clock, int cleanupThreshold) {
+        this(clock, cleanupThreshold, MAX_TRACKED_KEYS);
+    }
+
+    RateLimiterService(Clock clock, int cleanupThreshold, int maxKeys) {
         this.clock = Objects.requireNonNull(clock);
         if (cleanupThreshold < 1) throw new IllegalArgumentException("Cleanup threshold must be positive");
+        if (maxKeys < 1) throw new IllegalArgumentException("Capacity must be positive");
         this.cleanupThreshold = cleanupThreshold;
+        this.capacity = new Semaphore(maxKeys);
     }
 
     /**
@@ -41,9 +51,13 @@ public class RateLimiterService {
         if (windows.size() > cleanupThreshold) {
             purgeExpired(clock.millis());
         }
+        reclaimCapacityIfNeeded();
 
         Window current = windows.compute(key, (trackingKey, existing) -> {
             long now = clock.millis();
+            // Never evict a live window to admit another identity. Fail closed when
+            // a flood of distinct keys exhausts the bounded tracking budget.
+            if (existing == null && !capacity.tryAcquire()) return null;
             if (existing == null || existing.expired(now)) {
                 return new Window(now, windowMillis, 1);
             }
@@ -53,7 +67,7 @@ public class RateLimiterService {
             return new Window(existing.startMillis(), existing.windowMillis(), count);
         });
 
-        return current.count() <= limit;
+        return current != null && current.count() <= limit;
     }
 
     /**
@@ -67,7 +81,8 @@ public class RateLimiterService {
         windowMillis(window);
         Window current = windows.get(key);
         if (current == null) {
-            return false;
+            reclaimCapacityIfNeeded();
+            return capacity.availablePermits() == 0;
         }
         if (current.expired(clock.millis())) {
             return false;
@@ -77,7 +92,11 @@ public class RateLimiterService {
 
     /** Xoá toàn bộ trạng thái — dùng trong test để cô lập từng case. */
     public void reset() {
+        // Test-only: callers must quiesce requests before resetting the limiter.
+        int removed = windows.size();
         windows.clear();
+        capacity.release(removed);
+        nextCapacityCleanup.set(Long.MIN_VALUE);
     }
 
     /**
@@ -90,8 +109,16 @@ public class RateLimiterService {
 
     private void purgeExpired(long now) {
         windows.forEach((key, entry) -> {
-            if (entry.expired(now)) windows.remove(key, entry);
+            if (entry.expired(now) && windows.remove(key, entry)) capacity.release();
         });
+    }
+
+    private void reclaimCapacityIfNeeded() {
+        if (capacity.availablePermits() != 0) return;
+        long now = clock.millis();
+        long next = nextCapacityCleanup.get();
+        // At saturation, one O(n) scan per second rather than one per request.
+        if (now >= next && nextCapacityCleanup.compareAndSet(next, now + 1_000)) purgeExpired(now);
     }
 
     private static long windowMillis(Duration window) {

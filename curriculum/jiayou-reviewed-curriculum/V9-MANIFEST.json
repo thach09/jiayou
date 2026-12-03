@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "package": "jiayou-reviewed-curriculum",
+  "migration": "migrations/V9__independent_academic_fixes.sql",
+  "version": "9",
+  "sha256": "56a1a99affbfcb37f015fb8f669b5b10775df1b4c7f54391b376943baca40e3a",
+  "byte_size": 3769,
+  "depends_on": [
+    {
+      "migration": "migrations/V8__master_content_audit_fixes.sql",
+      "sha256": "0c1615b665354d44f78d43013c9fbf1f0c1c697950ae94596f73b417d1478b81",
+      "role": "immutable_predecessor"
+    }
+  ],
+  "external_base_migrations_required": "V1..V7 (jiayou_curriculum external local review package, plus jiayou-production base V1..V2)",
+  "target_database_identity": {
+    "database": "jiayou_local",
+    "role": "jiayou_migrator",
+    "flyway_schema": "jiayou_curriculum",
+    "identity_table": "public.jiayou_database_identity",
+    "target_id": "766bda6f-10ad-4b4c-824f-b565af289196"
+  },
+  "updated_tables": {
+    "vocabulary": [820379, 820444, 820466, 820478, 821112, 821119, 821131, 821225, 821567, 821594],
+    "grammar_rules": [830012, 830013, 830025],
+    "grammar_exercises": [840021],
+    "radicals": [870019, 870028]
+  },
+  "total_updated_rows": 16,
+  "publication_catalog_note": {
+    "live_catalog_untouched": "D:/GitHub/jiayou-curriculum-review-20261127/local-publication/catalog.json",
+    "candidate_catalog": "D:/GitHub/jiayou-academic-reverification-20261203/local-publication-candidate/catalog.json",
+    "candidate_key_id": "curriculum-hsk30-20261203-v9",
+    "status": "PENDING_LIVE_RESIGN_IF_V9_APPLIED",
+    "affected_vocab_ids_requiring_live_resign": [820379, 820444, 820466, 820478, 821112, 821119, 821131, 821225, 821567, 821594]
+  }
+}

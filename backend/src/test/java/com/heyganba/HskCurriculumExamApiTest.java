@@ -97,4 +97,43 @@ class HskCurriculumExamApiTest extends ContentApiTestBase {
         mvc.perform(get("/hanzi").param("hsk","7").header("Authorization","Bearer "+token))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test void listeningQuestionsExcludeHomophoneDistractorsWhenNonHomophonesExist() throws Exception {
+        presets.deleteAll();
+        presets.save(MockExamPreset.builder().hskLevel(1).maximumScore(200)
+                .passingScore(120).durationMinutes(20).sectionsJson("{}")
+                .reviewStatus(ReviewStatus.APPROVED).needsHumanCheck(false).build());
+        Lesson lesson = lessonRepository.save(Lesson.builder().slug("hsk-homophone-1").title("HSK 1")
+                .curriculumLevel("HSK 1").orderIndex(1).build());
+        persistApprovedVocabulary(Vocabulary.builder().word("他").pinyin("tā").pinyinNormalized("ta ta1")
+                .hanViet("Tha").meaningVi("Anh ấy").hskLevel(1).lesson(lesson).build());
+        persistApprovedVocabulary(Vocabulary.builder().word("她").pinyin("tā").pinyinNormalized("ta ta1")
+                .hanViet("Tha").meaningVi("Cô ấy").hskLevel(1).lesson(lesson).build());
+        persistApprovedVocabulary(Vocabulary.builder().word("它").pinyin("tā").pinyinNormalized("ta ta1")
+                .hanViet("Tha").meaningVi("Nó").hskLevel(1).lesson(lesson).build());
+        String[][] distinct = {{"猫", "māo", "Mèo"}, {"狗", "gǒu", "Chó"}, {"茶", "chá", "Trà"}, {"书", "shū", "Sách"}};
+        for (String[] item : distinct) {
+            persistApprovedVocabulary(Vocabulary.builder().word(item[0]).pinyin(item[1]).pinyinNormalized(item[1])
+                    .hanViet("Hán").meaningVi(item[2]).hskLevel(1).lesson(lesson).build());
+        }
+
+        String token = adminAccessToken("homophone-exam@test.invalid");
+        Set<String> taMeanings = Set.of("Anh ấy", "Cô ấy", "Nó");
+        for (int attempt = 0; attempt < 5; attempt++) {
+            JsonNode generated = mapper.readTree(mvc.perform(post("/exam/generate")
+                    .header("Authorization", "Bearer " + token)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"hskLevel\":1,\"totalQuestions\":6}")).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString()).get("data");
+            JsonNode stored = mapper.readTree(mockExamRepository.findById(generated.get("examId").asLong()).orElseThrow().getQuestionsJson());
+            for (JsonNode q : stored) {
+                if ("LISTENING".equals(q.get("type").asText()) && taMeanings.contains(q.get("correctAnswer").asText())) {
+                    List<String> opts = new ArrayList<>();
+                    q.get("options").forEach(o -> opts.add(o.asText()));
+                    long taOptionsCount = opts.stream().filter(taMeanings::contains).count();
+                    assertThat(taOptionsCount).isEqualTo(1L);
+                }
+            }
+        }
+    }
 }

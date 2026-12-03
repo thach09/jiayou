@@ -285,7 +285,7 @@ const HanziStationSession: React.FC = () => {
             Chữ Hán và tập viết
           </h1>
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-fg-60">
-            Tra cứu chữ đã duyệt và luyện viết từng nét trên khung tập viết.
+            Tra cứu bộ thủ, âm Hán Việt và luyện viết từng nét trên khung tập viết.
           </p>
         </div>
 
@@ -390,6 +390,41 @@ const HanziStationSession: React.FC = () => {
               );
             })}
           </div>
+
+          {filteredCharacters.length === 0 && (
+            <div className="rounded border border-rule bg-card p-5 text-center text-xs text-fg-60">
+              <p>Không có chữ Hán nào khớp bộ lọc hiện tại.</p>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                {hskFilter !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() => setHskFilter('ALL')}
+                    className="cursor-pointer border border-rule-strong px-2.5 py-1 text-fg hover:border-fg"
+                  >
+                    Tìm trong tất cả nhóm
+                  </button>
+                )}
+                {selectedRadical !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRadical('ALL')}
+                    className="cursor-pointer border border-rule-strong px-2.5 py-1 text-fg hover:border-fg"
+                  >
+                    Bỏ lọc bộ thủ
+                  </button>
+                )}
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="cursor-pointer border border-rule-strong px-2.5 py-1 text-fg hover:border-fg"
+                  >
+                    Xoá từ khoá
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           <div className="text-[11px] text-fg-38 text-center">
             Hiển thị {filteredCharacters.length} chữ Hán {hskFilter !== 'ALL' ? `nhóm ${hskFilter}` : ''}
@@ -505,7 +540,7 @@ const HanziStationSession: React.FC = () => {
                 </div>
               ) : (
                 <p className="flex items-center gap-1.5 text-xs text-cinnabar-ink font-medium">
-                  <PenTool size={13} className="shrink-0" /> Dùng chuột hoặc ngón tay để vẽ từng nét vào khung 米字格 theo đúng thứ tự!
+                  <PenTool size={13} className="shrink-0" /> Dùng chuột hoặc ngón tay để vẽ từng nét vào khung tập viết theo đúng thứ tự!
                 </p>
               )}
             </div>
@@ -560,7 +595,9 @@ const HanziStationSession: React.FC = () => {
                       style={{ width: `${currentScore}%` }}
                     />
                   </div>
-                  <span className="font-sans text-xs font-bold text-jade-ink">{currentScore}%</span>
+                  <span className="font-sans text-xs font-bold text-jade-ink">
+                    {currentScore > 0 ? `${currentScore}%` : 'Chưa luyện'}
+                  </span>
                 </div>
               </div>
             </div>
@@ -577,17 +614,23 @@ const HanziStationSession: React.FC = () => {
               <div className="rounded bg-tint p-3">
                 <span className="font-semibold text-fg-38 block mb-1">BỘ THỦ CẤU THÀNH & NÉT</span>
                 <p className="text-sm text-fg">
-                  Bộ thủ: <b className="font-serif text-cinnabar-ink">{selectedChar.radical || '—'}</b> · {selectedChar.strokeCount} nét
+                  Bộ thủ:{' '}
+                  {selectedChar.radical ? (
+                    <b className="font-serif text-cinnabar-ink">{selectedChar.radical}</b>
+                  ) : (
+                    <span className="text-fg-60">Chưa gắn bộ thủ</span>
+                  )}{' '}
+                  · {selectedChar.strokeCount} nét
                 </p>
               </div>
             </div>
 
-            {/* Decomposition (Chiết tự & Bộ thủ cấu thành) */}
+            {/* Decomposition */}
             {selectedChar.decomposition && (
               <div className="rounded border border-gold/40 bg-gold/5 p-3.5 text-xs leading-relaxed text-fg">
                 <div className="flex items-center gap-1.5 font-serif font-semibold text-gold-ink mb-1">
                   <Sparkles size={14} />
-                  <span>Chiết tự & Cấu trúc chữ Hán (字形结构):</span>
+                  <span>Chiết tự & cấu trúc chữ:</span>
                 </div>
                 <div className="font-medium text-fg-80">{selectedChar.decomposition}</div>
               </div>

@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -27,13 +28,16 @@ public class VocabularyService {
     public List<VocabularyLessonResponse> getLessons() {
         List<Lesson> lessons = lessonRepository.findAllByOrderByOrderIndexAsc();
         boolean isAdmin = ContentAccess.canSeePendingReview();
+        Map<Long, Integer> countsByLessonId = new java.util.HashMap<>();
+        for (Vocabulary word : vocabularyRepository.findCourseWords()) {
+            if (word.getLesson() != null && publication.canRead(word)) {
+                countsByLessonId.merge(word.getLesson().getId(), 1, Integer::sum);
+            }
+        }
 
         List<VocabularyLessonResponse> results = new ArrayList<>();
         for (Lesson lesson : lessons) {
-            List<Vocabulary> words = vocabularyRepository.findByLessonId(lesson.getId());
-            int wordCount = (int) words.stream()
-                    .filter(w -> publication.canRead(w))
-                    .count();
+            int wordCount = countsByLessonId.getOrDefault(lesson.getId(), 0);
 
             // Lọc trạng thái duyệt trước khi trả: user thường chỉ thấy bài có từ đã duyệt.
             // Admin thấy đủ các bài kể cả bài đang chờ duyệt.
@@ -57,7 +61,7 @@ public class VocabularyService {
         Lesson lesson = lessonRepository.findBySlug(slug)
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson", "slug", slug));
 
-        List<Vocabulary> words = vocabularyRepository.findByLessonId(lesson.getId());
+        List<Vocabulary> words = vocabularyRepository.findByLessonIdOrderByIdAsc(lesson.getId());
         List<Vocabulary> visible = words.stream().filter(publication::canRead).toList();
 
         return visible.stream()

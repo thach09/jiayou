@@ -2,7 +2,6 @@ import { useRequestScope } from '../../lib/hooks/useRequestScope';
 import { progressApi } from '../progress/api';
 import { examApi } from './api';
 import { clearActiveAttempt, readActiveAttempt, saveActiveAttempt } from './activeAttempt';
-import type { HeatmapDay } from '../progress/types';
 import type { ExamQuestion, ExamDto, ExamResultDto, ExamHistoryDto, StreakDto, LeaderboardDto } from './types';
 import { useAuth } from '../../app/useAuth';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -12,7 +11,6 @@ import confetti from 'canvas-confetti';
 import { FeedbackAlert } from '../../components/FeedbackAlert';
 import type { FeedbackType } from '../../components/FeedbackAlert';
 import { SubmitButton } from '../../components/SubmitButton';
-import { MascotBadge } from '../../components/MascotBadge';
 import { RedSealStamp } from '../../components/RedSealStamp';
 import { speakChinese } from '../../services/chineseSpeech';
 import { Modal } from '../../components/Modal';
@@ -22,14 +20,12 @@ type Phase = 'IDLE' | 'TAKING' | 'RESULT';
 
 const QUESTION_COUNT_OPTIONS = [10, 20, 30];
 const DURATION_OPTIONS = [15, 20, 35];
-const HEATMAP_DAYS = 91;
-const HEAT_OPACITY = [0.06, 0.22, 0.44, 0.66, 0.9];
 
 const labelClass = 'text-[10.5px] font-semibold uppercase tracking-[0.18em] text-fg-38';
 const sectionTitleClass = 'text-[13px] font-semibold text-fg';
-const thClass = 'border-b border-rule pb-2 text-left text-[10.5px] font-semibold uppercase tracking-[0.14em] text-fg-38';
+const thClass = 'border-b border-rule pb-2 pr-6 last:pr-0 whitespace-nowrap text-left text-[10.5px] font-semibold uppercase tracking-[0.14em] text-fg-38';
 const thNumClass = `${thClass} text-right`;
-const tdClass = 'border-b border-rule py-2 text-fg-60';
+const tdClass = 'border-b border-rule py-2 pr-6 last:pr-0 text-fg-60';
 const tdNumClass = `${tdClass} text-right tabular-nums`;
 
 const chipClass = (active: boolean) =>
@@ -52,14 +48,6 @@ const formatClock = (seconds: number) => {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 };
 
-const heatLevel = (count: number) => {
-  if (count <= 0) return 0;
-  if (count < 3) return 1;
-  if (count < 8) return 2;
-  if (count < 15) return 3;
-  return 4;
-};
-
 export const ExamView: React.FC = () => {
   const { user, requireLogin: onRequireLogin } = useAuth();
   const userId = user?.userId;
@@ -75,7 +63,6 @@ export const ExamView: React.FC = () => {
   const [result, setResult] = useState<ExamResultDto | null>(null);
   const [history, setHistory] = useState<ExamHistoryDto[]>([]);
   const [streak, setStreak] = useState<StreakDto | null>(null);
-  const [heatmap, setHeatmap] = useState<HeatmapDay[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardDto | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -104,16 +91,14 @@ export const ExamView: React.FC = () => {
       Promise.all([
         examApi.history({ signal }),
         progressApi.streak({ signal }),
-        progressApi.heatmap(HEATMAP_DAYS, { signal }),
         examApi.leaderboard(null, { signal }),
       ])
     );
 
     if (!loaded) return;
-    const [h, s, m, l] = loaded;
+    const [h, s, l] = loaded;
     if (h.success && h.data) setHistory(h.data);
     if (s.success && s.data) setStreak(s.data);
-    if (m.success && m.data) setHeatmap(m.data);
     if (l.success && l.data) setLeaderboard(l.data);
   }, [userId, run]);
 
@@ -123,7 +108,6 @@ export const ExamView: React.FC = () => {
       queueMicrotask(() => {
         setHistory([]);
         setStreak(null);
-        setHeatmap([]);
         setLeaderboard(null);
       });
       return;
@@ -375,10 +359,10 @@ export const ExamView: React.FC = () => {
   const isHskPassed = scaledHskScore >= passingScore;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1100px] flex-col">
+    <div className={`mx-auto flex w-full flex-col ${phase === 'IDLE' ? '' : 'max-w-[1100px]'}`}>
       {/* Station Header */}
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-6">
-        <div>
+      <div className="flex min-w-0 items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cinnabar-ink">
             <span className="inline-block h-2 w-2 rounded-full bg-cinnabar" />
             Bài luyện tiếng Trung
@@ -387,7 +371,7 @@ export const ExamView: React.FC = () => {
             Bài Luyện &amp; Đánh Giá Tiến Độ
           </h1>
           <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-fg-60">
-            Bài luyện nội bộ từ ngân hàng câu hỏi hiện có. Các nhóm và thang điểm chỉ phục vụ luyện tập; nội dung không đại diện đầy đủ cho kỳ thi HSK chính thức và không cấp chứng chỉ HSK.
+            Ngân hàng câu hỏi luyện tập theo cấp độ (phục vụ tự kiểm tra, không phải đề thi HSK chính thức và không cấp chứng chỉ).
           </p>
         </div>
         <button
@@ -395,7 +379,7 @@ export const ExamView: React.FC = () => {
           onClick={() => setHelpOpen(true)}
           aria-label="Hướng dẫn phòng thi thử"
           title="Hướng dẫn phòng thi thử"
-          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center border border-rule bg-transparent font-sans text-[11px] font-semibold text-fg-38 transition-colors hover:border-rule-strong hover:text-fg"
+          className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center border border-rule bg-transparent font-sans text-[11px] font-semibold text-fg-38 transition-colors hover:border-rule-strong hover:text-fg"
         >
           !
         </button>
@@ -426,9 +410,9 @@ export const ExamView: React.FC = () => {
       )}
 
       {phase === 'IDLE' && resumeState === 'none' && (
-        <>
+        <div className="mt-8 grid gap-x-10 gap-y-8 min-[1800px]:grid-cols-2 [&>section]:min-w-0">
           {/* Exam Setup Card */}
-          <div className="mt-8 min-w-0 bg-card p-6">
+          <div className="min-w-0 bg-card p-6 min-[1800px]:col-span-2">
             <div className="flex flex-col gap-5">
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-4">
                 <div>
@@ -439,18 +423,13 @@ export const ExamView: React.FC = () => {
                     Thang điểm bài luyện: <b>{hskLevel <= 2 ? 200 : 300} điểm</b> · Mốc hoàn thành nội bộ: <b>{hskLevel <= 2 ? 120 : 180} / {hskLevel <= 2 ? 200 : 300} điểm (≥ 60%)</b>
                   </p>
                 </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="rounded bg-cinnabar/10 border border-cinnabar/30 px-2.5 py-1 text-xs font-semibold text-cinnabar-ink">
-                    Nhóm {hskLevel} · Bài luyện nội bộ
-                  </span>
-                </div>
               </div>
 
               <div className="flex flex-wrap gap-2" aria-label="Nhóm bài luyện">
                 {[1, 2, 3, 4, 5, 6].map(level => <button key={level} type="button" aria-pressed={hskLevel === level}
                   className={chipClass(hskLevel === level)} onClick={() => setHskLevel(level)}>Nhóm {level}</button>)}
               </div>
-              <p className="text-[12.5px] leading-relaxed text-fg-60">{hskLevel <= 2 ? 'Nghe 100 + Đọc 100' : 'Nghe 100 + Đọc 100 + Ngữ pháp 100'}. Phần nghe dùng TTS, phần ngữ pháp thay cho viết tự luận trong bài luyện này.</p>
+              <p className="text-[12.5px] leading-relaxed text-fg-60">{hskLevel <= 2 ? 'Nghe 100 + Đọc 100' : 'Nghe 100 + Đọc 100 + Ngữ pháp 100'}. Phần nghe phát giọng đọc Quan thoại; phần ngữ pháp thay cho viết tự luận trong bài luyện này.</p>
               <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={labelClass}>Số lượng câu hỏi</span>
@@ -480,7 +459,7 @@ export const ExamView: React.FC = () => {
                   ))}
                 </div>
 
-                <div className="ml-auto">
+                <div className="w-full sm:w-auto sm:ml-auto">
                   <SubmitButton onClick={startExam} loading={busy}>
                     <Play size={14} />
                     <span>Bắt đầu thi thử</span>
@@ -490,50 +469,21 @@ export const ExamView: React.FC = () => {
             </div>
           </div>
 
-          {/* Mascot & Heatmap */}
-          <div className="mt-10 grid gap-10 min-[1101px]:grid-cols-2">
-            <section>
-              <h3 className={sectionTitleClass}>Mascot &amp; điều kiện tính streak</h3>
-              <div className="mt-4">
-                <MascotBadge longestStreak={streak?.longestStreak ?? 0} currentStreak={streak?.currentStreak ?? 0} />
-              </div>
-              <p className="mt-3 text-[11.5px] leading-[1.8] text-fg-38">
-                Một ngày được tính streak khi: hoàn thành 1 lượt thi thử HSK, ôn ≥ {streak?.minSrsReviewsForStreak ?? 10} lượt SRS, hoặc làm bài tập ngữ pháp.
-              </p>
-            </section>
-
-            <section>
-              <h3 className={sectionTitleClass}>Lịch hoạt động ({heatmap.length} ngày gần nhất)</h3>
-              <div className="mt-4 flex flex-wrap gap-[3px]">
-                {heatmap.map((day) => (
-                  <span
-                    key={day.date}
-                    className={`h-[12px] w-[12px] bg-fg ${day.restored?'protected-heat-cell':''}`}
-                    style={{ opacity: HEAT_OPACITY[heatLevel(day.itemCount)] }}
-                    title={`${day.date}: ${day.itemCount} hoạt động, ${day.correctCount} câu đúng${day.restored?' · Ngày bảo vệ chuỗi, không cộng hoạt động học':''}`}
-                  />
-                ))}
-              </div>
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-fg-38">
-                <span>Ít</span>
-                {HEAT_OPACITY.map((opacity) => (
-                  <span key={opacity} className="h-[10px] w-[10px] bg-fg" style={{ opacity }} />
-                ))}
-                <span>Nhiều</span>
-                <span className="ml-2">Múi giờ tính streak: {streak?.zone ?? 'Asia/Ho_Chi_Minh'}</span>
-              </div>
-            </section>
-          </div>
-
           {/* Leaderboard */}
-          <section className="mt-10 border-t border-rule pt-6">
+          <section className="border-t border-rule pt-6">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h3 className={sectionTitleClass}>Bảng xếp hạng ({leaderboard?.scope ?? 'ALL'})</h3>
-              {leaderboard && <span className="text-[11px] text-fg-38">{leaderboard.pointsFormula}</span>}
+              <h3 className={sectionTitleClass}>
+                Bảng xếp hạng ({leaderboard?.scope === 'ALL' || !leaderboard?.scope ? 'Toàn hệ thống' : leaderboard.scope})
+              </h3>
+              {leaderboard && (
+                <span className="text-[11px] text-fg-38">
+                  {leaderboard.pointsFormula?.includes('=') ? 'Từ đã thuộc × 2 + Chuỗi học × 5 + Điểm thi cao nhất' : leaderboard.pointsFormula}
+                </span>
+              )}
             </div>
 
             <div className="mt-4 overflow-x-auto">
-              <table className="w-full border-collapse text-[12.5px]">
+              <table className="w-full min-w-[640px] border-collapse text-[12.5px]">
                 <thead>
                   <tr>
                     <th className={thClass}>#</th>
@@ -574,10 +524,10 @@ export const ExamView: React.FC = () => {
           </section>
 
           {/* Exam History */}
-          <section className="mt-10 border-t border-rule pt-6">
+          <section className="border-t border-rule pt-6">
             <h3 className={sectionTitleClass}>Lịch sử thi thử</h3>
             <div className="mt-4 overflow-x-auto">
-              <table className="w-full border-collapse text-[12.5px]">
+              <table className="w-full min-w-[640px] border-collapse text-[12.5px]">
                 <thead>
                   <tr>
                     <th className={thClass}>Bài luyện</th>
@@ -619,7 +569,7 @@ export const ExamView: React.FC = () => {
               </table>
             </div>
           </section>
-        </>
+        </div>
       )}
 
       {/* Taking Exam Phase */}
@@ -629,11 +579,14 @@ export const ExamView: React.FC = () => {
             <span className="text-[12.5px] text-fg-60">
               Câu <b className="font-serif text-sm font-semibold text-fg">{activeIndex + 1}</b>/{exam.questions.length}
             </span>
+            <span className="text-[12px] text-fg-60">
+              Đã chọn <b className="font-semibold text-jade-ink">{Object.keys(answers).length}</b>/{exam.questions.length}
+            </span>
             <span className="font-serif text-[15px] font-bold tabular-nums text-cinnabar-ink">
               ⏱ {formatClock(remainingSeconds)}
             </span>
             <span className="text-[11px] text-fg-38 hidden sm:inline">
-              Phần nghe phát bằng TTS Quan thoại chuẩn
+              Phần nghe phát bằng giọng đọc Quan thoại
             </span>
             <div className="ml-auto">
               <SubmitButton onClick={submitExam} loading={busy}>
@@ -823,10 +776,23 @@ export const ExamView: React.FC = () => {
                   {!isCorrect && (
                     <button
                       type="button"
-                      onClick={() => navigate('/grammar')}
+                      onClick={() => {
+                        if (detail.type === 'LISTENING' || detail.type === 'VOCABULARY') {
+                          navigate('/vocabulary');
+                        } else if (detail.type === 'READING') {
+                          navigate('/dictionary');
+                        } else {
+                          navigate('/grammar');
+                        }
+                      }}
                       className="inline-flex items-center gap-1 text-[11px] font-semibold text-cinnabar-ink hover:underline cursor-pointer"
                     >
-                      <BookOpen size={12} /> Ôn tại Trạm Ngữ pháp →
+                      <BookOpen size={12} />
+                      {detail.type === 'LISTENING' || detail.type === 'VOCABULARY'
+                        ? 'Ôn tại Trạm Từ vựng →'
+                        : detail.type === 'READING'
+                          ? 'Ôn tại Đọc hiểu & Từ điển →'
+                          : 'Ôn tại Trạm Ngữ pháp →'}
                     </button>
                   )}
                 </div>

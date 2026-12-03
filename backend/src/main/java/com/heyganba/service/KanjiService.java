@@ -74,7 +74,7 @@ public class KanjiService {
         kanji = ContentAccess.visibleOnly(kanji, Kanji::getReviewStatus);
 
         Map<Long, Integer> practiceCounts = practiceCountsByKanjiId(userId);
-        var publishedWords = publishedWordsByText();
+        var publishedWords = publishedWordsByText(kanji);
         return kanji.stream()
                 .map(item -> KanjiResponse.from(item, practiceCounts.getOrDefault(item.getId(), 0), publishedCompounds(item, publishedWords)))
                 .toList();
@@ -91,11 +91,25 @@ public class KanjiService {
                 .map(KanjiPracticeProgress::getPracticeCount)
                 .orElse(0);
 
-        return KanjiResponse.from(kanji, practiceCount, publishedCompounds(kanji, publishedWordsByText()));
+        return KanjiResponse.from(kanji, practiceCount, publishedCompounds(kanji, publishedWordsByText(List.of(kanji))));
     }
 
-    private Map<String, com.heyganba.model.entity.Vocabulary> publishedWordsByText() {
+    private Map<String, com.heyganba.model.entity.Vocabulary> publishedWordsByText(List<Kanji> characters) {
+        Set<String> referencedWords = new java.util.HashSet<>();
+        for (Kanji character : characters) {
+            if (character.getExampleWordsJson() == null) continue;
+            try {
+                var examples = json.readTree(character.getExampleWordsJson());
+                if (examples.isArray()) {
+                    examples.forEach(example -> referencedWords.add(example.path("word").asText()));
+                }
+            } catch (com.fasterxml.jackson.core.JsonProcessingException ignored) {
+                // Malformed examples remain empty, as in publishedCompounds.
+            }
+        }
+        if (referencedWords.isEmpty()) return Map.of();
         return vocabularyRepository.findCourseWords().stream()
+                .filter(v -> referencedWords.contains(v.getWord()))
                 .filter(v -> v.getReviewStatus() == com.heyganba.model.enums.ReviewStatus.APPROVED && publication.proof(v).isPresent())
                 .collect(Collectors.toMap(com.heyganba.model.entity.Vocabulary::getWord,
                         java.util.function.Function.identity(), (first, duplicate) -> first));

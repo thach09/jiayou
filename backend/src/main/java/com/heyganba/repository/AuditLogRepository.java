@@ -16,4 +16,9 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
     @Query("select coalesce(max(a.id), 0) from AuditLog a where a.tableName = 'vocabulary' and a.recordId = :id "
             + "and a.action in ('CREATE', 'UPDATE', 'ARCHIVE', 'REJECT', 'PROVENANCE', 'PROVENANCE_UPDATE', 'PUBLISH_REVOKE')")
     long vocabularyEligibilityRevision(@Param("id") Long id);
+
+    @Query("select a.recordId, max(a.id) from AuditLog a where a.tableName = 'vocabulary' "
+            + "and a.action in ('CREATE', 'UPDATE', 'ARCHIVE', 'REJECT', 'PROVENANCE', 'PROVENANCE_UPDATE', 'PUBLISH_REVOKE') "
+            + "group by a.recordId")
+    List<Object[]> findMaxVocabularyEligibilityRevisions();
 }

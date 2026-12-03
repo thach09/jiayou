@@ -10,6 +10,7 @@ import { SubmitButton } from '../../components/SubmitButton';
 import { Modal } from '../../components/Modal';
 import { speakChinese, stopChineseSpeech } from '../../services/chineseSpeech';
 import { developmentReadingFixtures } from './readingFixtures';
+import { splitMeaningAndNote } from '../../lib/meaningDisplay';
 
 const labelClass = 'text-[10.5px] font-semibold uppercase tracking-[0.18em] text-fg-38';
 
@@ -353,12 +354,13 @@ const DictionaryNotebookSessionView: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-5">
         <div>
           <div className={labelClass}>
-            Từ điển & Sổ từ{' '}
-            <span className="ml-2 font-serif text-[12.5px] font-normal normal-case tracking-[0.06em]">词典 · 生词本</span>
+            Từ điển &amp; Sổ từ
           </div>
-          <h2 className="mt-3 text-[17px] font-semibold text-fg">Tra cứu Từ điển & Kho từ vựng cá nhân</h2>
-          <p className="mt-1.5 text-[12px] leading-[1.8] text-fg-38">
-            Tra cứu từ vựng tiếng Trung có nghĩa tiếng Việt, âm Hán Việt; tìm theo chữ Hán, Pinyin hoặc nghĩa.
+          <h1 className="mt-2 font-serif text-3xl font-bold tracking-tight text-fg">
+            Tra cứu Từ điển &amp; Kho cá nhân
+          </h1>
+          <p className="mt-1.5 text-[12px] leading-[1.8] text-fg-60">
+            Tìm theo chữ Hán, Pinyin hoặc nghĩa tiếng Việt; lưu từ quan trọng vào sổ tay để ôn lại.
           </p>
         </div>
 
@@ -426,9 +428,6 @@ const DictionaryNotebookSessionView: React.FC = () => {
               Tra cứu
             </SubmitButton>
           </form>
-          <p className="text-[12.5px] leading-[1.8] text-fg-60">
-            Từ điển tiếng Trung: tra cứu chữ Hán, Pinyin, nghĩa tiếng Việt và âm Hán Việt khi có nguồn xác nhận.
-          </p>
           {isSearching && <p role="status" className="text-[12.5px] text-fg-60">Đang tra cứu…</p>}
 
           {searchResult && (
@@ -453,9 +452,11 @@ const DictionaryNotebookSessionView: React.FC = () => {
                           <div className="flex items-baseline justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="font-serif text-[20px] font-semibold text-fg">{v.word}</span>
-                              {v.hskLevel != null && <span className="rounded bg-seal/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-seal">
-                                Nhóm chọn lọc {v.hskLevel}
-                              </span>}
+                              {v.hskLevel != null && (
+                                <span className="rounded bg-seal/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-seal">
+                                  {v.hskLevel <= 3 ? `HSK ${v.hskLevel}` : `HSK ${v.hskLevel} (Chọn lọc)`}
+                                </span>
+                              )}
                               {v.partOfSpeech && (
                                 <span className="rounded border border-rule bg-bg px-1.5 py-0.5 text-[10px] text-fg-60">
                                   {v.partOfSpeech}
@@ -475,9 +476,19 @@ const DictionaryNotebookSessionView: React.FC = () => {
                               <div><span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-fg-38">{v.vietnameseStatus === 'ASSISTED' ? 'Việt tham khảo' : 'Việt'}</span>{' '}<span className="font-medium text-fg">{v.vietnameseMeaning || 'Chưa có nghĩa Việt đã đối chiếu'}</span></div>
                               <div><span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-fg-38">Anh</span><span className="text-fg-60">{primaryEnglishMeaning}</span></div>
                               {additionalEnglishMeanings.length > 0 && <details className="ml-8 text-[11.5px] text-fg-60"><summary className="cursor-pointer">Các nghĩa khác ({additionalEnglishMeanings.length})</summary><div className="mt-1 leading-[1.7]">{additionalEnglishMeanings.join(' / ')}</div></details>}
-                            </> : <div className="font-medium text-fg">{v.meaning}</div>}
+                            </> : (() => {
+                              const parsed = splitMeaningAndNote(v.meaning);
+                              return (
+                                <>
+                                  <div className="font-medium text-fg">{parsed.primary}</div>
+                                  {parsed.note && <div className="text-[11.5px] leading-relaxed text-fg-60">Ghi chú: {parsed.note}</div>}
+                                </>
+                              );
+                            })()}
                           </div>
-                          <div className="mt-2 text-[12.5px] text-fg-38">{v.meaningLanguage === 'en' ? 'Từ điển tham khảo · nghĩa Anh' : 'Nghĩa Việt · học liệu hiện có'}</div>
+                          {v.meaningLanguage === 'en' && (
+                            <div className="mt-2 text-[12px] text-fg-38">Từ điển tham khảo · nghĩa Anh</div>
+                          )}
                           {v.exampleSentence && (
                             <div className="mt-3 border-t border-rule/50 pt-2 text-[12px] text-fg-60">
                               <div className="font-serif">{v.exampleSentence}</div>
@@ -563,39 +574,41 @@ const DictionaryNotebookSessionView: React.FC = () => {
               <option value="MEANING">Nghĩa của từ</option><option value="READING">Phiên âm Pinyin (chữ Hán)</option>
             </select>
           </label>
-          {/* Sample Decks */}
-          <div>
-            <div className="flex items-center justify-between">
-              <h3 className="text-[13px] font-semibold uppercase tracking-[0.14em] text-fg-60">
-                Nhóm từ mẫu (Dekiru Core Curated Decks)
-              </h3>
-              <span className="text-[11px] text-fg-38">Nhấn để lưu vào sổ tay của bạn</span>
-            </div>
-            <div className="mt-4 grid gap-3 min-[768px]:grid-cols-3">
-              {notebooks
-                .filter((n) => n.isPublicSample)
-                .sort((a, b) => a.title.localeCompare(b.title, 'vi', { numeric: true }))
-                .map((sample) => (
-                  <div key={sample.id} className="flex flex-col justify-between border border-rule bg-card p-4">
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <h4 className="font-semibold text-fg">{sample.title}</h4>
-                        <span className="border border-rule px-1.5 py-0.5 text-[10px] uppercase text-rank">Mẫu</span>
+          {/* Sample Decks — shown only when sample notebooks exist */}
+          {notebooks.some((n) => n.isPublicSample) && (
+            <div>
+              <div className="flex items-center justify-between">
+                <h3 className="text-[13px] font-semibold uppercase tracking-[0.14em] text-fg-60">
+                  Nhóm từ vựng gợi ý
+                </h3>
+                <span className="text-[11px] text-fg-38">Nhấn để lưu vào sổ tay của bạn</span>
+              </div>
+              <div className="mt-4 grid gap-3 min-[768px]:grid-cols-3">
+                {notebooks
+                  .filter((n) => n.isPublicSample)
+                  .sort((a, b) => a.title.localeCompare(b.title, 'vi', { numeric: true }))
+                  .map((sample) => (
+                    <div key={sample.id} className="flex flex-col justify-between border border-rule bg-card p-4">
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <h4 className="font-semibold text-fg">{sample.title}</h4>
+                          <span className="border border-rule px-1.5 py-0.5 text-[10px] uppercase text-rank">Mẫu</span>
+                        </div>
+                        <p className="mt-1 text-[11.5px] text-fg-38">{sample.description || 'Bộ từ vựng gợi ý'}</p>
+                        <div className="mt-3 text-[12px] font-medium text-fg-60">{sample.itemCount} từ vựng</div>
                       </div>
-                      <p className="mt-1 text-[11.5px] text-fg-38">{sample.description || 'Bộ từ vựng chuẩn'}</p>
-                      <div className="mt-3 text-[12px] font-medium text-fg-60">{sample.itemCount} từ vựng</div>
-                    </div>
 
-                    <div className="mt-4 border-t border-rule pt-3">
-                      <SubmitButton onClick={() => handleCloneSample(sample.id)} disabled={saving} variant="secondary" className="w-full">
-                        <FolderPlus size={13} />
-                        <span>Lưu về sổ tay của tôi</span>
-                      </SubmitButton>
+                      <div className="mt-4 border-t border-rule pt-3">
+                        <SubmitButton onClick={() => handleCloneSample(sample.id)} disabled={saving} variant="secondary" className="w-full">
+                          <FolderPlus size={13} />
+                          <span>Lưu về sổ tay của tôi</span>
+                        </SubmitButton>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* User Notebooks */}
           <div className="border-t border-rule pt-8">
@@ -1051,7 +1064,7 @@ const DictionaryNotebookSessionView: React.FC = () => {
               </div>
 
               {/* Vocabulary Notes */}
-              <div className="rounded border-l-4 border-l-seal bg-tint p-4 text-[12.5px] leading-[1.8] text-fg">
+              <div className="rounded border border-rule bg-tint p-4 text-[12.5px] leading-[1.8] text-fg">
                 <div className="font-semibold text-seal mb-1">Từ vựng trọng tâm trong bài:</div>
                 <div className="text-fg-60">{activePassage.vocabularyNotes}</div>
               </div>

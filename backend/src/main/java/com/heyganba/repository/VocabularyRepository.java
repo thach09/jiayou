@@ -23,6 +23,8 @@ public interface VocabularyRepository extends JpaRepository<Vocabulary, Long> {
 
     List<Vocabulary> findByLessonId(Long lessonId);
 
+    List<Vocabulary> findByLessonIdOrderByIdAsc(Long lessonId);
+
     List<Vocabulary> findByHskLevel(Integer hskLevel);
 
     List<Vocabulary> findByHskLevelAndLessonNumber(Integer hskLevel, Integer lessonNumber);

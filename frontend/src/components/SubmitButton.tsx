@@ -51,7 +51,7 @@ export const SubmitButton: React.FC<SubmitButtonProps> = ({
         </>
       ) : (
         <>
-          <span>{children}</span>
+          <span className="inline-flex items-center justify-center gap-2 whitespace-nowrap">{children}</span>
           {shortcutHint && (
             <kbd className="border border-current px-1.5 text-[10px] font-semibold leading-4 opacity-70">
               {shortcutHint}

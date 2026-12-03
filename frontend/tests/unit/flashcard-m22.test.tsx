@@ -155,7 +155,7 @@ describe('Milestone M2.2 - Thematic Curriculum & Flashcard Features', () => {
     });
   });
 
-  it('renders M2.2 academic review banner and active station header', async () => {
+  it('renders M2.2 station header without clutter review banner for learners', async () => {
     render(
       <MemoryRouter>
         <FlashcardView />
@@ -163,11 +163,10 @@ describe('Milestone M2.2 - Thematic Curriculum & Flashcard Features', () => {
     );
 
     expect(
-      await screen.findByText(/Từ vựng cấp 1–6 · Giáo trình nội bộ/)
+      await screen.findByText('Từ vựng & Lộ trình HSK')
     ).toBeInTheDocument();
-    expect(screen.getByText(/Chỉ nội dung đã duyệt được mở cho người học/)).toBeInTheDocument();
-
-    expect(screen.getByText('Từ vựng và sổ từ')).toBeInTheDocument();
+    expect(screen.getByText('Từ vựng & Thẻ ghi nhớ')).toBeInTheDocument();
+    expect(screen.queryByText(/Tài khoản học viên/)).not.toBeInTheDocument();
   });
 
   it('filters lesson cards by curriculum level and displays correct milestone badges', async () => {
@@ -185,10 +184,10 @@ describe('Milestone M2.2 - Thematic Curriculum & Flashcard Features', () => {
 
     // Check milestone badge differentiation
     expect(screen.getAllByText('Nhập môn').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Nhóm chọn lọc 1').length).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByText('HSK 1').length).toBeGreaterThanOrEqual(3);
 
     // Filter by HSK 1
-    const hsk1FilterButton = screen.getByRole('button', { name: /Nhóm chọn lọc 1 \(3\)/ });
+    const hsk1FilterButton = screen.getByRole('button', { name: /^HSK 1 \(3\)/ });
     fireEvent.click(hsk1FilterButton);
 
     // "Chào hỏi cơ bản" (Nhập môn) should no longer be displayed
