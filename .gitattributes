@@ -1,2 +1,3 @@
 deployment/**/*.sh text eol=lf
 frontend/deployment-required.sh text eol=lf
+curriculum/jiayou-reviewed-curriculum/migrations/*.sql -text
