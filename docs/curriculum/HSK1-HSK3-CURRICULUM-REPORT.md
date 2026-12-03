@@ -130,3 +130,25 @@
   - Đối chiếu chéo 3 nguồn độc lập (`Unihan`, `Wiktionary` `en/vi`, `hvdic.thivien.net`) phát hiện và sửa **11** lỗi: `820002` (`谢谢`: `Tạ` → `Tạ tạ`), `820310` (`履行`: `Lữ hành` → `Lý hành`), `820478` (`酝酿`: `Uẩn nhưỡng` → `Uấn nhưỡng`), `821306` (`饿`: `Nga` → `Ngạ`), `821384` (`街`: `Giai` → `Nhai`), `821390` (`姐妹`: `Tỷ muội` → `Thư muội`, kèm chú thích phân biệt `姊妹` = `Tỷ muội` trong `meaning_vi`), `821555` (`相机`: `Tương cơ` → `Tướng cơ`), `821570` (`需要`: `Tu yếu` → `Nhu yếu`), `821579` (`页`: `Diệp` → `Hiệt`), `821608` (`语言`: `Ngôn ngữ` → `Ngữ ngôn`), `821626` (`照相`: `Chiếu tương` → `Chiếu tướng`).
 - **Tái cấp phát hành (`VOCAB_PUBLICATION_CATALOG_V1`, `eligibilityRevision = 0`)**:
   - Toàn bộ **1.179** biên nhận được tái ký Ed25519 với bằng chứng trường tường minh cho `HAN_VIET` (`unihan` + `wikt-hv` + `hvdic`) và `EXAMPLE_ZH`/`EXAMPLE_PINYIN`/`EXAMPLE_VI` (`cedict` + `jiayou-editorial`), cấp `allowHanViet: true` và `allowExamples: true`. Kiểm định độc lập bằng `VerifyRehearsedCatalog` đạt `1179/1179` (`coldPassed=1179`, `warmPassed=1179`).
+
+---
+
+## 7. Tổng kiểm định nội dung & xuất bản V8 (`content/master-audit-20261202`)
+
+- **Phạm vi dữ liệu & sửa lỗi (`V8__master_content_audit_fixes.sql`, đóng gói đúng lineage tại `curriculum/jiayou-reviewed-curriculum/`)**:
+  - Áp dụng **399** lượt chỉnh sửa trường dữ liệu trên **238** bản ghi (`vocabulary`: **208** hàng / 356 trường; `grammar_rules`: **18** hàng / 20 trường; `reading_passages`: **6** hàng / 17 trường; `hanzi`: **2** hàng / 2 trường; `kanji_radicals`: **2** liên kết sai `860006` `火` & `860016` `大` khỏi bộ `亻` `870001`; `radicals`: **1** hàng `870028` `走字旁`; `grammar_exercises`: **1** hàng `840078`).
+  - Đối chiếu chuẩn `WEB_CROSS_CHECKED` & phân biệt rõ chỉnh sửa theo đúng trường thực tế:
+    - Sửa phồn thể `脏` (`髒`), âm Hán–Việt (`脏` `Tảng`, `冰箱` `Băng tương`, `只` `Chích`/`Chỉ`, `找` `Trảo`, `饱` `Bão`, v.v.), lỗi đánh máy tiếng Việt (`820384`, `820386`, `820477`, `821039`, `821046`), và `过 guo` thanh nhẹ ở `12` ví dụ động thái.
+    - `821043` (`那边`, headword `nàbiān` giữ nguyên): V8 chỉ sửa **`example_pinyin`** (`nàbian` → `nàbiān`).
+    - `821353` (`号码`, headword `hàomǎ` giữ nguyên): V8 chỉ sửa **`example_pinyin`** (`xīnhào` → `xīn hào` khớp với `新号` trong câu ví dụ).
+    - `821391` (`斤`, headword `jīn` giữ nguyên): câu ví dụ `hóngfùshì` / `"táo Fuji đỏ"` đã được sửa từ đợt trước và **không** thay đổi trong V8.
+    - Loại bỏ từ vượt cấp trong `6` bài đọc hiểu HSK 1–3 (`850001..850005`, `850009`), chuẩn hóa `18` quy tắc ngữ pháp & câu hỏi `840078`.
+- **Truy vết nguồn 5 lớp (`CONTENT-TRACEABILITY.csv`, `7.432` dòng cho `1.537` mục)**:
+  - Phân tách rõ Lớp A (`1.158/1.179` từ vựng khớp CTI `cti_syllabus_full.txt`, gồm `1.000/1.000` HSK 1–3), Lớp B (`1.177/1.179` đầu mục CC-CEDICT kiểm tra chữ/âm gốc chứ không kiểm nghĩa Việt/câu ví dụ; `1.132/1.179` MOE; Hán–Việt gồm `28` web lookup + `190` đơn tự Unihan đơn âm + `823` ghép Unihan/shard + `138` `NULL`), Lớp C (`1.179` ví dụ qua rà soát shard + kiểm định quy tắc, còn thiếu ký duyệt học thuật bản ngữ độc lập), Lớp D (`75` chữ Hán khớp CTI+Unihan, `42` ngữ pháp, `90` bài tập, `9` bài đọc, `64` bài học, `6` preset thi nội bộ), và Lớp E (`1.179/1.179` receipt Ed25519 chỉ xác thực tính toàn vẹn/hợp đồng xuất bản).
+- **Tái ký chứng từ xuất bản & fail-closed validation**:
+  - Tái ký `208` mục sửa đổi dưới khóa `curriculum-hsk30-20261203-v8`; kiểm định qua `VocabularyPublicationAuthority` đạt `1.179/1.179` kèm negative tests giả mạo/thu hồi/sai chữ ký.
+  - Sửa `scripts/audit_chinese_content.py` sang cơ chế **fail-closed** (`--mode acceptance|structural`, bắt buộc đủ đầu vào hợp lệ, bổ sung `mock_exam_presets`, kiểm độ phủ CC-CEDICT, không che lỗi `finding_count=0` khi thiếu check/coverage) kèm **14** regression tests tại `scripts/test_audit_chinese_content.py`.
+- **Sửa lỗi mã nguồn & xác minh tổng thể**:
+  - `frontend/src/features/pinyin/PinyinQuiz.tsx` + `pinyin-quiz.test.tsx`; `backend/src/main/java/com/heyganba/service/ExamService.java` + `HskCurriculumExamApiTest.java`.
+  - Baseline `V1..V7` vẫn nằm ngoài Git nên checkout mới thuần Git cần cung cấp kèm `V1..V7` khi dựng từ DB trống theo `curriculum/jiayou-reviewed-curriculum/V8-MANIFEST.json`.
+
