@@ -110,4 +110,56 @@ class VocabularyPublicationAuthorityTest {
         assertThatThrownBy(() -> authority.requireEligible(word)).hasMessageNotContaining(fixture.path().toString())
                 .hasMessageNotContaining("private fixture");
     }
+    @Test void batchRevisionCacheInsideRequestScopeAvoidsPerWordQueries() {
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                new org.springframework.web.context.request.ServletRequestAttributes(request));
+        try {
+            assertThat(authority.canRead(word)).isTrue();
+            assertThat(authority.canRead(word)).isTrue();
+            verify(audit, times(1)).findMaxVocabularyEligibilityRevisions();
+            verify(audit, never()).vocabularyEligibilityRevision(anyLong());
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+    }
+    @Test void catalogSnapshotCacheSupportsMoreThanEightMegabytesAndInvalidatesOnChange() throws Exception {
+        fixture.catalog().put("padding", "x".repeat(9_000_000));
+        fixture.write();
+        assertThat(authority.canRead(word)).isTrue();
+        fixture.catalog().withArray("revokedReceipts").addObject()
+                .put("issuerId", "fixture-issuer").put("verificationId", "fixture-101");
+        fixture.write();
+        assertThat(authority.canRead(word)).isFalse();
+    }
+    @Test void warmedSourceCacheRejectsTamperingInTheNextRequest() throws Exception {
+        try {
+            org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                    new org.springframework.web.context.request.ServletRequestAttributes(
+                            new org.springframework.mock.web.MockHttpServletRequest()));
+            assertThat(authority.canRead(word)).isTrue();
+            Files.writeString(fixture.path().getParent().resolve("objects").resolve(fixture.snapshotA()), "tampered");
+            org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                    new org.springframework.web.context.request.ServletRequestAttributes(
+                            new org.springframework.mock.web.MockHttpServletRequest()));
+            assertThat(authority.canRead(word)).isFalse();
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+    }
+    @Test void warmedSourceCacheRejectsDeletedEvidenceInTheNextRequest() throws Exception {
+        try {
+            org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                    new org.springframework.web.context.request.ServletRequestAttributes(
+                            new org.springframework.mock.web.MockHttpServletRequest()));
+            assertThat(authority.canRead(word)).isTrue();
+            Files.delete(fixture.path().getParent().resolve("objects").resolve(fixture.snapshotA()));
+            org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                    new org.springframework.web.context.request.ServletRequestAttributes(
+                            new org.springframework.mock.web.MockHttpServletRequest()));
+            assertThat(authority.canRead(word)).isFalse();
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+    }
 }

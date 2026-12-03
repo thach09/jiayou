@@ -139,7 +139,7 @@ export function canonicalizePinyin(raw: string): string {
  */
 export function splitPinyinWordIntoSyllables(raw: string): string[] {
   if (!raw) return [];
-  const s = raw.trim().normalize('NFC');
+  const s = raw.trim().normalize('NFC').replace(/[\u2018\u2019]/g, "'");
 
   // 1. Tách trước các dấu phân cách rõ ràng (khoảng trắng, gạch ngang, gạch dưới, nháy đơn)
   const chunks = s.split(/[\s\-_']+/).filter(Boolean);
@@ -199,21 +199,23 @@ export function checkPinyinAnswer(userAnswer: string, expectedPinyin: string): b
   if (!userAnswer || !expectedPinyin) return false;
 
   const canonicalUser = canonicalizeChineseWordPinyin(userAnswer);
-  if (canonicalUser === '__HANZI_REJECTED__') {
+  if (canonicalUser === '__HANZI_REJECTED__' || canonicalUser.length === 0) {
     return false;
   }
 
-  const canonicalExpected = canonicalizeChineseWordPinyin(expectedPinyin);
-
-  // So sánh trực tiếp
-  if (canonicalUser === canonicalExpected) {
-    return true;
-  }
-
-  // So sánh dạng liền nhau (bỏ khoảng cách) nhưng giữ nguyên số thanh và phân biệt u/ü
   const userCompact = canonicalUser.replace(/\s+/g, '');
-  const expectedCompact = canonicalExpected.replace(/\s+/g, '');
-  return userCompact.length > 0 && userCompact === expectedCompact;
+  const variants = expectedPinyin.split('/').map(v => v.trim()).filter(Boolean);
+  for (const variant of variants) {
+    const canonicalExpected = canonicalizeChineseWordPinyin(variant);
+    if (canonicalUser === canonicalExpected) {
+      return true;
+    }
+    const expectedCompact = canonicalExpected.replace(/\s+/g, '');
+    if (userCompact.length > 0 && userCompact === expectedCompact) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export interface PinyinItem {
@@ -1087,9 +1089,9 @@ export const SPELLING_RULES: SpellingRule[] = [
     title: 'Các dạng vận mẫu viết tắt (iu, ui, un)',
     summary: 'Ba vận mẫu iou, uei, uen khi ghép với thanh mẫu được viết tắt tương ứng thành iu, ui, un.',
     details: [
-      'iou $\\rightarrow$ iu: Ví dụ j + iou $\\rightarrow$ jiǔ (九).',
-      'uei $\\rightarrow$ ui: Ví dụ d + uei $\\rightarrow$ duì (对).',
-      'uen $\\rightarrow$ un: Ví dụ l + uen $\\rightarrow$ lùn (论).',
+      'iou → iu: Ví dụ j + iou → jiǔ (九).',
+      'uei → ui: Ví dụ d + uei → duì (对).',
+      'uen → un: Ví dụ l + uen → lùn (论).',
       'Quy tắc đánh dấu thanh: Gặp "iu" hoặc "ui" thì đánh dấu lên chữ cái ĐỨNG SAU (jiǔ đánh trên u, duì đánh trên i).',
     ],
     examples: [

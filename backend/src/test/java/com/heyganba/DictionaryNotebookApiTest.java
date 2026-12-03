@@ -142,14 +142,18 @@ class DictionaryNotebookApiTest extends ContentApiTestBase {
                 .andExpect(jsonPath("$.data.vocabularies[?(@.word == '\u679c\u7269')]", hasSize(1)));
     }
 
-    @Test void draftsAndArchivedCourseWordsNeverLeakFromPublicSearch() throws Exception {
+    @Test void draftsAndArchivedCourseWordsArePrivateToAdmin() throws Exception {
         for (ReviewStatus status : new ReviewStatus[]{ReviewStatus.PENDING_REVIEW, ReviewStatus.ARCHIVED}) {
             vocabularyRepository.save(Vocabulary.builder().word("非公開語").reading("ひこうかいご").meaning("hiddenfixture").reviewStatus(status).build());
         }
         mvc.perform(get("/dictionary/search").param("q", "hiddenfixture"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.vocabularies", hasSize(0)));
+        mvc.perform(get("/dictionary/search").param("q", "hiddenfixture").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.vocabularies", hasSize(0)));
+        // ContentAccess intentionally lets admins inspect both pending and archived
+        // course records. DictionaryService now preserves each course record's ID.
         mvc.perform(get("/dictionary/search").param("q", "hiddenfixture").header("Authorization", "Bearer " + adminAccessToken("dictionary-admin@test.example")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.vocabularies", hasSize(1)));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.vocabularies", hasSize(2)));
     }
 
     @Test void searchEscapesWildcardsAndRejectsOversizedOrInvalidPages() throws Exception {
@@ -212,6 +216,28 @@ class DictionaryNotebookApiTest extends ContentApiTestBase {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"sessionId\":\""+UUID.randomUUID()+"\",\"answers\":["+answer+","+answer+"]}"))
                 .andExpect(status().isBadRequest());
         assertThat(studyActivityRepository.findByUserId(userId)).isEmpty();
+    }
+
+    @Test void courseWordsSupportVietnameseDiacriticsAccentedPinyinHomographsAndNullLevel() throws Exception {
+        persistApprovedVocabulary(Vocabulary.builder().word("你好").pinyin("nǐ hǎo").pinyinNormalized("ni hao")
+                .meaningVi("xin chào thân thiện").partOfSpeech("Chào hỏi").hskLevel(null).build());
+        persistApprovedVocabulary(Vocabulary.builder().word("会").pinyin("huì").pinyinNormalized("hui")
+                .meaningVi("biết, có thể").partOfSpeech("Động từ").hskLevel(1).build());
+        persistApprovedVocabulary(Vocabulary.builder().word("会").pinyin("huì").pinyinNormalized("hui")
+                .meaningVi("cuộc họp, buổi họp").partOfSpeech("Danh từ").hskLevel(3).build());
+
+        mvc.perform(get("/dictionary/search").param("q", "thân thiện"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.vocabularies[0].word", is("你好")))
+                .andExpect(jsonPath("$.data.vocabularies[0].hskLevel", org.hamcrest.Matchers.nullValue()));
+
+        mvc.perform(get("/dictionary/search").param("q", "nǐ hǎo"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.vocabularies[0].word", is("你好")));
+
+        mvc.perform(get("/dictionary/search").param("q", "hui"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.vocabularies[?(@.word == '会')]", hasSize(2)));
     }
 
     long addWord(long id) throws Exception {

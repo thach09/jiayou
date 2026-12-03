@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
   Volume2,
@@ -15,7 +15,9 @@ import {
   X,
   RefreshCw,
   Search,
+  ArrowUp,
 } from 'lucide-react';
+import { splitMeaningAndNote } from '../../lib/meaningDisplay';
 import { useAuth } from '../../app/useAuth';
 import { useRequestScope } from '../../lib/hooks/useRequestScope';
 import { flashcardApi, vocabularyApi, notebookApi } from './api';
@@ -327,8 +329,23 @@ export const FlashcardView: React.FC = () => {
     ? `HSK ${rawLevel.slice(-1)}` : rawLevel === 'INTRO' ? 'Nhập môn' : 'ALL';
   const [catalogSearchQuery, setCatalogSearchQuery] = useState<string>('');
   const availableLevels = ['Nhập môn', ...[1, 2, 3, 4, 5, 6].map(n => `HSK ${n}`)];
-  const internalLevelLabel = (level: string | null | undefined) =>
-    level?.startsWith('HSK ') ? `Nhóm chọn lọc ${level.slice(-1)}` : level || 'Nhập môn';
+  const internalLevelLabel = (level: string | null | undefined) => {
+    if (!level) return 'Nhập môn';
+    if (level === 'HSK 1' || level === 'HSK 2' || level === 'HSK 3') return level;
+    if (level.startsWith('HSK ')) return `${level} (Chọn lọc)`;
+    return level;
+  };
+  const catalogTopRef = useRef<HTMLDivElement>(null);
+  const lessonWorkspaceRef = useRef<HTMLDivElement>(null);
+  const scrollRafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current !== null) {
+        cancelAnimationFrame(scrollRafRef.current);
+      }
+    };
+  }, []);
   const setSelectedLevelFilter = (level: string) => {
     const params = new URLSearchParams(searchParams);
     params.delete('hsk');
@@ -647,47 +664,23 @@ export const FlashcardView: React.FC = () => {
 
   return (
     <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-6">
-      {/* Top Academic Review Banner */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded border border-jade/30 bg-jade/10 p-3.5 text-xs text-jade-ink">
-        <div className="flex items-center gap-2">
-          <ShieldCheck size={16} className="text-jade-ink shrink-0" />
-          <div>
-            <span className="font-bold text-jade-ink">Từ vựng cấp 1–6 · Giáo trình nội bộ</span>
-            <span className="text-jade-ink block sm:inline sm:ml-2">
-              (Chỉ nội dung đã duyệt được mở cho người học)
-            </span>
+      {/* Admin Draft Preview Controls */}
+      {isAdmin && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-gold/30 bg-gold/10 p-3 text-xs text-gold-ink">
+          <div className="flex items-center gap-2">
+            <ShieldCheck size={16} className="shrink-0" />
+            <span className="font-semibold">Chế độ Quản trị viên</span>
           </div>
+          <button
+            type="button"
+            onClick={togglePreview}
+            className="inline-flex items-center gap-1 rounded border border-gold/40 bg-card px-2.5 py-1 text-[11px] font-semibold text-gold-ink hover:bg-tint cursor-pointer transition-colors"
+          >
+            {adminPreviewActive ? <EyeOff size={13} /> : <Eye size={13} />}
+            {adminPreviewActive ? 'Chuyển sang góc nhìn học viên' : 'Bật xem trước bản nháp Admin'}
+          </button>
         </div>
-        <div className="flex items-center gap-2 self-end sm:self-auto">
-          {isAdmin ? (
-            <>
-              <span className="inline-flex items-center gap-1 rounded bg-cinnabar/20 text-cinnabar-ink border border-cinnabar/30 px-2 py-0.5 text-[11px] font-semibold">
-                <ShieldCheck size={13} /> Admin
-              </span>
-              <button
-                type="button"
-                onClick={togglePreview}
-                className="inline-flex items-center gap-1 rounded border border-gold/40 bg-card px-2.5 py-1 text-[11px] font-semibold text-gold-ink hover:bg-tint cursor-pointer transition-colors"
-              >
-                {adminPreviewActive ? <EyeOff size={13} /> : <Eye size={13} />}
-                {adminPreviewActive ? 'Chuyển sang góc nhìn học viên' : 'Bật xem trước bản nháp Admin'}
-              </button>
-            </>
-          ) : !user ? (
-            <button
-              type="button"
-              onClick={requireLogin}
-              className="inline-flex items-center gap-1 rounded border border-gold/40 bg-card px-2.5 py-1 text-[11px] font-semibold text-gold-ink hover:bg-tint cursor-pointer transition-colors"
-            >
-              <ShieldCheck size={13} /> Đăng nhập
-            </button>
-          ) : (
-            <span className="inline-flex items-center gap-1 rounded bg-stone-700/50 text-stone-300 border border-stone-600/50 px-2 py-0.5 text-[11px]">
-              Tài khoản học viên
-            </span>
-          )}
-        </div>
-      </div>
+      )}
 
       {attemptedUnauthorizedPreview && (
         <div className="flex items-center gap-2 rounded border border-cinnabar/40 bg-cinnabar/10 p-3 text-xs text-cinnabar-ink">
@@ -735,20 +728,20 @@ export const FlashcardView: React.FC = () => {
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cinnabar-ink">
             <span className="inline-block h-2 w-2 rounded-full bg-cinnabar" />
-            Từ vựng và sổ từ
+            Từ vựng & Lộ trình HSK
             {(catalogLoading || lessonWordsLoading) && <RefreshCw size={13} className="animate-spin text-cinnabar-ink inline ml-1" />}
           </div>
           <h1 className="mt-1 font-serif text-3xl font-bold tracking-tight text-fg">
-            Từ vựng & Ôn tập SRS
+            Từ vựng & Thẻ ghi nhớ
           </h1>
           <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-fg-60">
-            Nắm chắc từ vựng tiếng Trung qua ngữ cảnh thực tế, lưu từ vào sổ cá nhân và ghi nhớ dài hạn bằng thuật toán lặp lại ngắt quãng SRS (SM-2).
+            Học từ vựng theo bài với ngữ cảnh ví dụ, lưu vào sổ cá nhân và ôn tập tự động trước khi quên.
           </p>
         </div>
 
       </div>
 
-      {/* Primary Mode Tabs: Học theo bài vs Ôn đến hạn (SRS) */}
+      {/* Primary Mode Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-2">
         <div className="flex items-center gap-2">
           <button
@@ -763,7 +756,7 @@ export const FlashcardView: React.FC = () => {
                 : 'border-transparent text-fg-60 hover:text-fg'
             }`}
           >
-            <BookOpen size={16} /> Học theo bài (Giáo trình)
+            <BookOpen size={16} /> Học theo bài
           </button>
           <button
             type="button"
@@ -774,7 +767,7 @@ export const FlashcardView: React.FC = () => {
                 : 'border-transparent text-fg-60 hover:text-fg'
             }`}
           >
-            <Calendar size={16} /> Ôn đến hạn (SRS SM-2)
+            <Calendar size={16} /> Ôn đến hạn
             {srsLoading && <RefreshCw size={13} className="animate-spin text-cinnabar-ink inline ml-1" />}
             {stats && stats.dueToday > 0 && (
               <span className="rounded-full bg-cinnabar px-2 py-0.5 text-[11px] font-bold text-on-accent">
@@ -805,9 +798,9 @@ export const FlashcardView: React.FC = () => {
           {lessonWordsLoading && <p role="status" className="text-sm text-fg-60">Đang tải từ vựng...</p>}
           {/* Level Filter & Catalog Search */}
           {lessons.length > 0 && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface/40 p-3 rounded border border-rule/60">
+            <div ref={catalogTopRef} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface/40 p-3 rounded border border-rule/60">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-fg-60 mr-1">Nhóm học liệu:</span>
+                <span className="text-xs font-semibold text-fg-60 mr-1">Cấp độ:</span>
                 <button
                   type="button"
                   onClick={() => setSelectedLevelFilter('ALL')}
@@ -832,7 +825,7 @@ export const FlashcardView: React.FC = () => {
                           : 'border border-rule bg-card text-fg-60 hover:text-fg'
                       }`}
                     >
-                  {lvl === 'Nhập môn' ? lvl : `Nhóm chọn lọc ${lvl.slice(-1)}`} ({count})
+                  {internalLevelLabel(lvl)} ({count})
                     </button>
                   );
                 })}
@@ -861,7 +854,7 @@ export const FlashcardView: React.FC = () => {
           )}
           {lessons.length > 0 && (
             <p className="text-xs leading-relaxed text-fg-60">
-              Các nhóm này thuộc bộ học liệu nội bộ, chưa đại diện đầy đủ cho nội dung HSK chính thức.
+              HSK 1–3 đã hoàn thiện toàn bộ từ vựng theo đề cương 11/2025; mục HSK 4–6 là học liệu chọn lọc đang tiếp tục mở rộng.
             </p>
           )}
 
@@ -869,13 +862,29 @@ export const FlashcardView: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {displayedLessons.map(lesson => {
               const isSelected = selectedLesson?.id === lesson.id;
+              const openLessonCard = () => {
+                stopChineseSpeech();
+                setSelectedLesson(lesson);
+                setLessonSubMode('LIST');
+                if (scrollRafRef.current !== null) {
+                  cancelAnimationFrame(scrollRafRef.current);
+                }
+                scrollRafRef.current = requestAnimationFrame(() => {
+                  scrollRafRef.current = null;
+                  lessonWorkspaceRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+                });
+              };
               return (
                 <div
                   key={lesson.id}
-                  onClick={() => {
-                    stopChineseSpeech();
-                    setSelectedLesson(lesson);
-                    setLessonSubMode('LIST');
+                  role="button"
+                  tabIndex={0}
+                  onClick={openLessonCard}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openLessonCard();
+                    }
                   }}
                   className={`flex flex-col justify-between rounded border p-4.5 cursor-pointer transition-all ${
                     isSelected
@@ -897,12 +906,9 @@ export const FlashcardView: React.FC = () => {
                       {lesson.description}
                     </p>
                   </div>
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-rule/50 text-xs">
-                    <span className="text-[11px] font-sans text-fg-60">
-                      {internalLevelLabel(lesson.curriculumLevel)}
-                    </span>
+                  <div className="mt-3 flex items-center justify-end pt-2.5 border-t border-rule/50 text-xs">
                     <span className="font-medium text-cinnabar-ink flex items-center gap-1 text-[11px]">
-                      {isSelected ? 'Đang chọn' : 'Xem bài'} →
+                      {isSelected ? 'Đang mở bên dưới' : 'Mở bài học'} →
                     </span>
                   </div>
                 </div>
@@ -955,17 +961,24 @@ export const FlashcardView: React.FC = () => {
 
           {/* Selected Lesson Workspace */}
           {selectedLesson && lessonWords.length > 0 && (
-            <div className="flex flex-col gap-5 rounded border border-rule bg-card p-6">
+            <div ref={lessonWorkspaceRef} className="flex flex-col gap-5 rounded border border-rule bg-card p-6 scroll-mt-6">
               {/* Lesson Submenu Header */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-rule pb-4">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded bg-cinnabar/10 px-2 py-0.5 font-serif text-[11px] font-bold text-cinnabar-ink border border-cinnabar/30">
                       {internalLevelLabel(selectedLesson.curriculumLevel)}
                     </span>
                     <h2 className="font-serif text-xl font-bold text-fg">
                       {selectedLesson.title}
                     </h2>
+                    <button
+                      type="button"
+                      onClick={() => catalogTopRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })}
+                      className="inline-flex items-center gap-1 rounded border border-rule bg-surface px-2 py-0.5 text-[11px] font-medium text-fg-60 hover:border-fg-38 hover:text-fg cursor-pointer"
+                    >
+                      <ArrowUp size={11} /> Danh sách bài
+                    </button>
                   </div>
                   <p className="mt-1 text-xs text-fg-60">
                     {selectedLesson.description} · Tổng cộng: <b>{lessonWords.length} từ</b>
@@ -1085,7 +1098,19 @@ export const FlashcardView: React.FC = () => {
                               <span className="inline-block rounded bg-tint px-1.5 py-0.5 text-[10px] text-fg-60 font-medium mb-1">
                                 {word.partOfSpeech || 'Từ vựng'}
                               </span>
-                              <div className="font-medium text-fg">{word.meaningVi}</div>
+                              {(() => {
+                                const parsed = splitMeaningAndNote(word.meaningVi);
+                                return (
+                                  <>
+                                    <div className="font-medium text-fg">{parsed.primary}</div>
+                                    {parsed.note && (
+                                      <div className="mt-0.5 text-[11px] leading-relaxed text-fg-60">
+                                        Ghi chú: {parsed.note}
+                                      </div>
+                                    )}
+                                  </>
+                                );
+                              })()}
                             </td>
                             <td className="p-3 max-w-[280px]">
                               {word.exampleZh ? (
@@ -1234,9 +1259,21 @@ export const FlashcardView: React.FC = () => {
                           <span className="font-sans text-2xl font-bold tracking-wide text-gold-ink">
                             {currentStudyWord.pinyin}
                           </span>
-                          <span className="mt-2 text-lg font-semibold text-fg">
-                            {currentStudyWord.meaningVi}
-                          </span>
+                          {(() => {
+                            const parsed = splitMeaningAndNote(currentStudyWord.meaningVi);
+                            return (
+                              <>
+                                <span className="mt-2 text-lg font-semibold text-fg">
+                                  {parsed.primary}
+                                </span>
+                                {parsed.note && (
+                                  <span className="mt-1 max-w-[420px] text-[11.5px] leading-relaxed text-fg-60">
+                                    {parsed.note}
+                                  </span>
+                                )}
+                              </>
+                            );
+                          })()}
 
                           {currentStudyWord.exampleZh && (
                             <div className="mt-4 max-w-[440px] rounded border border-rule/60 bg-surface/80 p-3 text-left">
@@ -1495,10 +1532,10 @@ export const FlashcardView: React.FC = () => {
                 <Calendar size={32} />
               </div>
               <h2 className="font-serif text-2xl font-bold text-fg">
-                Ôn tập ngắt quãng (SRS SM-2)
+                Ôn tập đến hạn
               </h2>
               <p className="mt-2 text-xs text-fg-60 max-w-sm leading-relaxed">
-                Tính năng ghi nhớ dài hạn qua thuật toán SRS yêu cầu tài khoản học viên để lưu tiến độ ôn tập và lịch giãn cách cá nhân.
+                Đăng nhập để lưu thẻ đã học và tự động lên lịch ôn tập cá nhân ngay trước khi quên.
               </p>
               <button
                 type="button"
@@ -1607,9 +1644,21 @@ export const FlashcardView: React.FC = () => {
                       <span className="font-sans text-2xl font-bold tracking-wide text-gold-ink">
                         {currentSrsItem.pinyin || currentSrsItem.reading}
                       </span>
-                      <span className="mt-2 text-lg font-semibold text-fg">
-                        {currentSrsItem.meaningVi || currentSrsItem.meaning}
-                      </span>
+                      {(() => {
+                        const parsed = splitMeaningAndNote(currentSrsItem.meaningVi || currentSrsItem.meaning);
+                        return (
+                          <>
+                            <span className="mt-2 text-lg font-semibold text-fg">
+                              {parsed.primary}
+                            </span>
+                            {parsed.note && (
+                              <span className="mt-1 max-w-[420px] text-[11.5px] leading-relaxed text-fg-60">
+                                {parsed.note}
+                              </span>
+                            )}
+                          </>
+                        );
+                      })()}
 
                       {(currentSrsItem.exampleZh || currentSrsItem.exampleSentence) && (
                         <div className="mt-4 max-w-[440px] rounded border border-rule/60 bg-surface/80 p-3 text-left">

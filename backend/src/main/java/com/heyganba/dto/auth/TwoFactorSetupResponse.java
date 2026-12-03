@@ -8,4 +8,7 @@ public record TwoFactorSetupResponse(
         String otpAuthUrl,
         boolean enabled
 ) {
+    @Override public String toString() {
+        return "TwoFactorSetupResponse[credentials=REDACTED]";
+    }
 }

@@ -32,7 +32,7 @@ public record DictionarySearchResponse(
                     v.getExampleReading() != null ? v.getExampleReading() : v.getExamplePinyin(),
                     v.getExampleMeaning() != null ? v.getExampleMeaning() : v.getExampleVi(),
                     v.getDictionaryEntryId() == null ? "Jiayou" : "JMdict / EDRDG", v.getDictionaryEntryId() == null ? "vi" : "en",
-                    v.getHskLevel() != null ? v.getHskLevel() : 1, v.getPartOfSpeech());
+                    v.getHskLevel(), v.getPartOfSpeech());
         }
     }
 }

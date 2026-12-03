@@ -63,24 +63,6 @@ export const PinyinStationView: React.FC = () => {
 
   return (
     <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-6">
-      {/* Review Status Banner */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded border border-jade/30 bg-jade/10 p-3 text-xs text-jade-ink">
-        <div className="flex items-center gap-2">
-          <ShieldCheck size={16} className="text-jade-ink shrink-0" />
-          <div>
-            <span className="font-bold text-jade-ink">Pinyin · Tham chiếu Đề án Hán ngữ 1958</span>
-            <span className="text-jade-ink block sm:inline sm:ml-2">
-              (Phần giải thích và ví dụ cần thẩm định học thuật độc lập)
-            </span>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 self-end sm:self-auto">
-          <span className="inline-flex items-center gap-1 rounded bg-tint px-2 py-0.5 text-[11px] font-medium text-fg-60">
-            21 Thanh mẫu · 36 Vận mẫu · 4 Thanh điệu
-          </span>
-        </div>
-      </div>
-
       {/* Gating Screen: When content is unreviewed and user is regular or not admin preview */}
       {!canViewContent ? (
         <div className="flex flex-col items-center justify-center rounded border border-rule bg-card p-10 text-center">
@@ -138,14 +120,13 @@ export const PinyinStationView: React.FC = () => {
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cinnabar-ink">
                 <span className="inline-block h-2 w-2 rounded-full bg-cinnabar" />
-                Pinyin và phát âm · Nội dung chọn lọc
+                Âm tiết & Phát âm chuẩn
               </div>
               <h1 className="mt-1 font-serif text-3xl font-bold tracking-tight text-fg">
                 Pinyin & Phát âm
               </h1>
               <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-fg-60">
-                Pinyin (Hán ngữ Phiên âm) là công cụ ký âm Latinh dùng để ghi lại cách đọc của chữ Hán, <b>không phải hệ chữ viết</b> thay thế chữ Hán.
-                Hệ thống gồm <b>21 thanh mẫu phụ âm</b>, <b>2 dạng mở đầu y/w</b>, <b>36 vận mẫu</b> và <b>4 thanh điệu cơ bản</b> (kèm thanh nhẹ).
+                Công cụ ký âm Latinh giúp đọc chữ Hán chuẩn (không thay thế chữ Hán): gồm <b>21 thanh mẫu</b>, <b>2 dạng mở đầu y/w</b>, <b>36 vận mẫu</b> và <b>4 thanh điệu cơ bản</b> (kèm thanh nhẹ).
               </p>
             </div>
 

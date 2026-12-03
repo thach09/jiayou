@@ -70,9 +70,13 @@ public class DictionaryService {
         Pattern englishToken = tokenPattern(normalized);
         Pattern vietnameseToken = tokenPattern(vietnameseSearch);
         List<RankedWord> matchedCourse = vocabularyRepository.findCourseWords().stream()
-                .filter(v -> publication.canRead(v))
-                .map(v -> new RankedWord(Word.from(v), relevance(v.getWord(), v.getReading(), v.getMeaning(), null,
-                        v.getSinoVietnamese(), normalized, vietnameseSearch, toneSensitive), 1000))
+                // Match lexical fields first so an unrelated query does not verify the whole corpus.
+                // Publication is still checked before counting, pagination or returning any match.
+                .filter(v -> courseRelevance(v.getWord(), v.getReading(), v.getPinyinNormalized(),
+                        v.getMeaning(), v.getSinoVietnamese(), normalized, vietnameseSearch, toneSensitive) < 9)
+                .filter(publication::canRead)
+                .map(v -> new RankedWord(Word.from(v), courseRelevance(v.getWord(), v.getReading(), v.getPinyinNormalized(),
+                        v.getMeaning(), v.getSinoVietnamese(), normalized, vietnameseSearch, toneSensitive), 1000))
                 .filter(candidate -> candidate.relevance() < 9)
                 .sorted(WORD_ORDER).toList();
         int courseStart = Math.min(page * PAGE_SIZE, matchedCourse.size());
@@ -87,8 +91,12 @@ public class DictionaryService {
                         normalized, vietnameseSearch, toneSensitive),
                 metadataRelevance(d, normalized, vietnameseSearch, toneSensitive, englishToken, vietnameseToken)), d.getCommonRank())));
         Map<String, RankedWord> distinct = new LinkedHashMap<>();
-        candidates.stream().sorted(WORD_ORDER).forEach(candidate -> distinct.putIfAbsent(
-                DictionaryText.normalize(candidate.word().word()) + "|" + DictionaryText.normalize(candidate.word().reading()), candidate));
+        candidates.stream().sorted(WORD_ORDER).forEach(candidate -> {
+            String dedupeKey = candidate.word().id() != null && candidate.word().id() > 0
+                    ? "vocab:" + candidate.word().id()
+                    : DictionaryText.normalize(candidate.word().word()) + "|" + DictionaryText.normalize(candidate.word().reading());
+            distinct.putIfAbsent(dedupeKey, candidate);
+        });
         List<Word> words = distinct.values().stream().map(RankedWord::word).toList();
         List<Kanji> kanjis = kanjiRepository.findAllWithDetails().stream()
                 .filter(k -> ContentAccess.isVisible(k.getReviewStatus()))
@@ -104,6 +112,33 @@ public class DictionaryService {
     private Word dictionaryWord(DictionaryEntry d) {
         return new Word(-d.getId(), d.getWord(), d.getReading(), d.getMeaning(), d.getVietnameseMeaning(), d.getVietnameseStatus(), null,
                 null, null, null, "JMdict / EDRDG", "en", null, null);
+    }
+
+    private static int courseRelevance(String word, String reading, String pinyinNormalized, String meaningVi,
+                                       String sinoVietnamese, String query, String vietnameseQuery, boolean toneSensitive) {
+        String cleanQuery = query.replace('\u2019', '\'');
+        String cleanExactQuery = vietnameseQuery.replace('\u2019', '\'');
+        String cleanReading = DictionaryText.normalizePreservingDiacritics(Objects.toString(reading, "")).replace('\u2019', '\'');
+        String normalizedWord = DictionaryText.normalize(word);
+        if (!toneSensitive) {
+            String normalizedReading = DictionaryText.normalize(reading).replace('\u2019', '\'');
+            if (normalizedWord.equals(cleanQuery) || normalizedReading.equals(cleanQuery)) return 0;
+            if (normalizedWord.startsWith(cleanQuery) || normalizedReading.startsWith(cleanQuery)) return 1;
+            if (normalizedWord.contains(cleanQuery) || normalizedReading.contains(cleanQuery)) return 2;
+            if (pinyinNormalized != null && !pinyinNormalized.isBlank()) {
+                for (String alt : DictionaryText.normalize(pinyinNormalized).replace('\u2019', '\'').split("[\\s|/]+")) {
+                    if (alt.isEmpty()) continue;
+                    if (alt.equals(cleanQuery)) return 0;
+                    if (alt.startsWith(cleanQuery)) return 1;
+                }
+                if (DictionaryText.normalize(pinyinNormalized).contains(cleanQuery)) return 2;
+            }
+        } else {
+            if (normalizedWord.equals(cleanExactQuery) || cleanReading.equals(cleanExactQuery)) return 0;
+            if (normalizedWord.startsWith(cleanExactQuery) || cleanReading.startsWith(cleanExactQuery)) return 1;
+            if (normalizedWord.contains(cleanExactQuery) || cleanReading.contains(cleanExactQuery)) return 2;
+        }
+        return relevance(word, reading, null, meaningVi, sinoVietnamese, cleanQuery, cleanExactQuery, toneSensitive);
     }
 
     private static int relevance(String word, String reading, String english, String vietnamese, String sinoVietnamese,
